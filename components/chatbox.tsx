@@ -56,10 +56,7 @@ export default function ChatBox({
     }
   }, [open]);
 
-  const [canSubmit, setCanSubmit] = useState(true);
-  useEffect(() => {
-    setCanSubmit(!isLoading);
-  }, [isLoading]);
+  const canSubmit = !isLoading;
 
   // boolean will only be true if the AI has not started streaming responses; used to show AI loading state (before streaming starts)
   const lastMessageIsUser = messages[messages.length - 1]?.role === "user";

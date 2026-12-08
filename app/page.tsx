@@ -15,6 +15,8 @@ export default function Home() {
     const backgroundImage = document.getElementById("background-image");
     if (backgroundImage) {
       backgroundImage.style.opacity = "0"; // Start fading out
+      // Intentional: fade out now, swap the image once the CSS transition ends.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setButtonsOpacity(0); // Start fading out buttons
       setTimeout(() => {
         setBackgroundImageUrl(newImageUrl); // Update the URL after fade out
