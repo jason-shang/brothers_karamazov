@@ -29,6 +29,8 @@ export default function ChatBox({
     isLoading,
     error,
   } = useChat({
+    // /api/chat streams plain text, not the AI SDK data protocol
+    streamProtocol: "text",
     body: {
       scene: scene,
       character: character,
