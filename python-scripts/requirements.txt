@@ -23,7 +23,7 @@ langchain==0.1.14
 langchain-community==0.0.31
 langchain-core==0.1.40
 langchain-text-splitters==0.0.1
-langchain-voyageai==0.1.0
+langchain-openai
 langsmith==0.1.40
 marshmallow==3.21.1
 multidict==6.0.5
@@ -49,6 +49,5 @@ tenacity==8.2.3
 typing-extensions==4.11.0
 typing-inspect==0.9.0
 urllib3==2.2.1
-voyageai==0.2.1
 websockets==12.0
 yarl==1.9.4

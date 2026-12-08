@@ -33,7 +33,7 @@ export async function GET(req: Request) {
 
     // lightweight query
     await supabase
-      .from("documents")
+      .from("documents_v2")
       .select("id")
       .limit(1);
 
