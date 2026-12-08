@@ -4,7 +4,7 @@
 
 This website allows you to step into the world of Dostoevsky and interact with characters from "The Brothers Karamazov" within pivotal scenes. Ever wondered what you would say to Smerdyakov moments before his suicide, or to Father Zossima on his deathbed? Now you can find out.
 
-**👉 Check out the live experience [here](https://brothers-karamazov-kwni41e4s-jason-shangs-projects.vercel.app)!**
+**👉 Check out the live experience [here](https://brothers-karamazov.vercel.app)!**
 
 I also wrote a [blog post](https://bloggerskaramazov.com/2024/08/07/an-ai-powered-journey-into-the-world-of-the-brothers-karamazov/) that dives deeper into the project's inspiration and my reflections on AI and humanity. A huge thank you to [the North American Dostoevsky Society](https://dostoevsky.org) for graciously featuring this work! 
 
