@@ -9,8 +9,8 @@ import { embed } from "@/lib/gateway";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const BATCH_SIZE = 40;
-const MAX_BATCHES_PER_CALL = 6;
+const BATCH_SIZE = 120; // free-tier Gateway allows ~5 embedding requests a minute
+const MAX_BATCHES_PER_CALL = 4;
 
 export async function GET() {
   try {
@@ -39,14 +39,12 @@ async function run() {
     if (!rows || rows.length === 0) break;
 
     const vectors = await embed(rows.map((row) => row.content ?? ""));
-    for (let j = 0; j < rows.length; j++) {
-      const { error: updateError } = await client
-        .from("documents_v2")
-        .update({ embedding: JSON.stringify(vectors[j]) })
-        .eq("id", rows[j].id);
-      if (updateError) {
-        return Response.json({ ok: false, error: updateError.message }, { status: 500 });
-      }
+    const { error: upsertError } = await client.from("documents_v2").upsert(
+      rows.map((row, j) => ({ id: row.id, embedding: JSON.stringify(vectors[j]) })),
+      { onConflict: "id" }
+    );
+    if (upsertError) {
+      return Response.json({ ok: false, error: upsertError.message }, { status: 500 });
     }
     updated += rows.length;
   }
