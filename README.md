@@ -17,14 +17,16 @@ This project is powered by a Retrieval-Augmented Generation (RAG) pipeline desig
 ### Ingestion Pipeline 📤
 
 1.  **Text Chunking**: The source texts (`/public/texts/summary.txt` and `/public/texts/the_brothers_karamazov.txt`) are split into manageable chunks—500 characters for the summary and 2000 for the original text.
-2.  **Embedding Generation**: I used `voyage-large-2` model from Voyage AI to generate vector embeddings for each text chunk (and for queries at retrieval time).
-3.  **Vector Storage**: The embeddings and their corresponding text are stored in a Supabase PostgreSQL database with `pgvector` extension enabled. 
+2.  **Embedding Generation**: Each chunk is embedded with Voyage AI's `voyage-4` model (1024 dimensions) through [Vercel AI Gateway](https://vercel.com/ai-gateway), and queries are embedded the same way at retrieval time.
+3.  **Vector Storage**: The embeddings and their corresponding text are stored in the `documents_v2` table of a Supabase PostgreSQL database with the `pgvector` extension enabled.
 
 ### Retrieval & Serving Pipeline 📥
 
 1.  **Similarity Search**: When a user interacts with a character, the application queries the vector store, retrieving the top 20 most similar chunks from both the summary and the original text based on the conversation's context.
-2.  **Reranking for Precision**: The [Cohere Rerank API](https://docs.cohere.com/docs/rerank-overview) is then used to sift through the initial results and distill them down to the 4 most relevant summaries and 3 most relevant passages from the original text.
-3.  **Building Context**: This refined context, along with custom system prompts, is then fed to `meta-llama/Llama-3.3-70B-Instruct-Turbo` hosted on Together AI's serverless platform. 
+2.  **Reranking for Precision**: Voyage AI's `rerank-3-lite` model (also through AI Gateway) is then used to sift through the initial results and distill them down to the 4 most relevant summaries and 3 most relevant passages from the original text.
+3.  **Building Context**: This refined context, along with custom system prompts, is then fed to Llama 3.3 70B Instruct, also through Vercel AI Gateway.
+
+All model calls go through [Vercel AI Gateway](https://vercel.com/ai-gateway). On Vercel the gateway is authenticated with the deployment's OIDC token, so there are no model provider API keys to manage. The model IDs live in `lib/gateway.ts`.
 
 Note: in my opinion the biggest innovations (literary, not technical) here are the system prompts (check them out at `/public/characterPrompts.json`). These are my personal interpretations of the characters at various points in the novel. So perhaps, the characters you end up talking to on the website are half Dostoevsky and half me...
 

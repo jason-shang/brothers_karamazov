@@ -22,9 +22,3 @@ jobs:
           # real credentials; the build never calls the APIs.
           SUPABASE_URL: https://placeholder.supabase.co
           SUPABASE_SERVICE_KEY: placeholder
-          COHERE_TRIAL_KEY: placeholder
-          TOGETHER_API_KEY: placeholder
-          DEV_VOYAGEAI_KEY: placeholder
-          DEV_OPENAI_API_KEY: placeholder
-          DEV_ANTHROPIC_KEY: placeholder
-          CRON_SECRET: placeholder

@@ -1,19 +1,18 @@
 import { StreamingTextResponse } from "ai";
-import together from "@/lib/together_ai";
-import ChatCompletionMessageParam from "together-ai";
-import { ChatCompletionChunk } from "together-ai/resources/chat/completions";
-
+import type OpenAI from "openai";
+import { CHAT_MODEL, getGatewayClient } from "@/lib/gateway";
 import { structureSystemPrompt } from "./prompts";
 
-export const runtime = "edge";
+// Node.js runtime so the Vercel OIDC token can authenticate AI Gateway.
+export const maxDuration = 60;
 
 export interface Message {
   role: string;
   content: string;
 }
 
-function TogetherStream(
-  response: AsyncIterable<ChatCompletionChunk>
+function toTextStream(
+  response: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>
 ): ReadableStream {
   const encoder = new TextEncoder();
 
@@ -26,11 +25,10 @@ function TogetherStream(
             controller.enqueue(encoder.encode(delta));
           }
         }
+        controller.close();
       } catch (err) {
         console.error("Stream error:", err);
         controller.error(err);
-      } finally {
-        controller.close();
       }
     },
   });
@@ -40,29 +38,23 @@ export async function POST(req: Request) {
   try {
     const data = await req.json();
     const messages = data.messages as Message[];
-
     const scene = data.scene as string;
     const character = data.character as string;
 
-    const systemPrompt = await structureSystemPrompt(
-      messages,
-      scene,
-      character
-    );
-    const messagesWithSystemPrompt: ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt },
-      ...data.messages,
-    ];
+    const systemPrompt = await structureSystemPrompt(messages, scene, character);
 
-    const response = await together.chat.completions.create({
-      model: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-      messages: [{ role: "system", content: systemPrompt }, ...data.messages],
+    const client = await getGatewayClient();
+    const response = await client.chat.completions.create({
+      model: CHAT_MODEL,
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...(messages as OpenAI.Chat.Completions.ChatCompletionMessageParam[]),
+      ],
       max_tokens: 400,
       stream: true,
     });
 
-    const stream = TogetherStream(response);
-    return new StreamingTextResponse(stream);
+    return new StreamingTextResponse(toTextStream(response));
   } catch (error) {
     console.error(error);
     return Response.json({ error: "Internal server error" }, { status: 500 });

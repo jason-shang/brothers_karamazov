@@ -1,19 +1,9 @@
-import { createClient } from "@supabase/supabase-js";
-import {
-  SupabaseVectorStore,
-  SupabaseFilterRPCCall,
-} from "@langchain/community/vectorstores/supabase";
-import { VoyageEmbeddings } from "@langchain/community/embeddings/voyage";
-import {
-  getSupabaseURL,
-  getSupabaseKey,
-  getVoyageAIKey,
-  getCohereTrialKey,
-} from "@/lib/utils";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getSupabaseURL, getSupabaseKey } from "@/lib/utils";
+import { embed, rerank } from "@/lib/gateway";
 import characterPrompts from "@/public/characterPrompts.json";
 import generalPrompts from "@/public/generalPrompts.json";
-import { Message } from "@/app/api/chat/route";
-import { CohereClient } from "cohere-ai";
+import type { Message } from "@/app/api/chat/route";
 
 export interface CharacterPromptData {
   [scene: string]: {
@@ -31,128 +21,50 @@ export interface GeneralPromptData {
   role_play_devil: string;
 }
 
-interface Document {
-  text: string;
-}
+const SUMMARY_SOURCE = "../public/texts/summary.txt";
+const ORIGINAL_TEXT_SOURCE = "../public/texts/the_brothers_karamazov.txt";
+const CANDIDATES_PER_SOURCE = 20;
+const NUM_SUMMARIES = 4;
+const NUM_ORIGINAL_TEXTS = 3;
 
-interface Result {
-  document?: Document;
-  index: number;
-  relevanceScore: number;
-}
-
-interface RerankMeta {
-  apiVersion?: {
-    version: string;
-  };
-  billedUnits?: {
-    searchUnits?: number;
-  };
-}
-
-interface RerankedResults {
-  id?: string;
-  results: Result[];
-  meta?: RerankMeta;
-}
-
-// Perform similarity search in Supabase vector store and retrieve top 5 summary chunks & top 3 original text chunks
-export const retrieveContextDocuments = async (prompt: string) => {
-  const client = createClient(getSupabaseURL(), getSupabaseKey()); // supabase client
-
-  const embeddings = new VoyageEmbeddings({
-    apiKey: getVoyageAIKey(),
-    modelName: "voyage-large-2",
+const searchSource = async (
+  client: SupabaseClient,
+  queryEmbedding: number[],
+  source: string
+): Promise<string[]> => {
+  const { data, error } = await client.rpc("match_documents_v2", {
+    query_embedding: queryEmbedding,
+    match_count: CANDIDATES_PER_SOURCE,
+    filter: { source },
   });
-
-  const vectorStore = new SupabaseVectorStore(embeddings, {
-    client,
-    tableName: "documents",
-    queryName: "match_documents",
-  });
-
-  const summaryFilter: SupabaseFilterRPCCall = (rpc) =>
-    rpc.filter("metadata->>source", "eq", "../public/texts/summary.txt");
-
-  const originalTextFilter: SupabaseFilterRPCCall = (rpc) =>
-    rpc.filter(
-      "metadata->>source",
-      "eq",
-      "../public/texts/the_brothers_karamazov.txt"
-    );
-
-  const summaryResults = await vectorStore.similaritySearchWithScore(
-    prompt,
-    20,
-    summaryFilter
-  );
-
-  const originalTextResults = await vectorStore.similaritySearchWithScore(
-    prompt,
-    20,
-    originalTextFilter
-  );
-
-  const numSummaries = 4;
-  const numOriginalTexts = 3;
-
-  const summaries = summaryResults.map(([doc]) => doc.pageContent);
-  const originalTexts = originalTextResults.map(([doc]) => doc.pageContent);
-
-  const rerankedSummaries = await rerankResults(
-    prompt,
-    summaries,
-    numSummaries
-  );
-  const rerankedOriginalTexts = await rerankResults(
-    prompt,
-    originalTexts,
-    numOriginalTexts
-  );
-
-  let mergedResults = [...rerankedSummaries, ...rerankedOriginalTexts];
-  if (mergedResults.length <= numSummaries + numOriginalTexts) {
-    // if we don't have enough results (meaning rerank API rate limit is exceeded), just use similarity search results
-    // this is because we're using trial rerank API, not prod
-    mergedResults = [
-      ...summaries.slice(0, numSummaries),
-      ...originalTexts.slice(0, numOriginalTexts),
-    ];
-  }
-  return mergedResults;
+  if (error) throw error;
+  return (data as { content: string }[]).map((row) => row.content);
 };
 
-const rerankResults = async (
-  prompt: string,
-  results: string[],
-  topN: number
-) => {
+// Vector search in Supabase for the top 20 summary and original-text chunks,
+// then rerank down to the 4 best summaries and 3 best original passages.
+export const retrieveContextDocuments = async (prompt: string) => {
+  const client = createClient(getSupabaseURL(), getSupabaseKey());
+  const [queryEmbedding] = await embed([prompt]);
+
+  const [summaries, originalTexts] = await Promise.all([
+    searchSource(client, queryEmbedding, SUMMARY_SOURCE),
+    searchSource(client, queryEmbedding, ORIGINAL_TEXT_SOURCE),
+  ]);
+
   try {
-    const cohere = new CohereClient({
-      token: getCohereTrialKey(),
-    });
-
-    const documents = results.map((item) => ({
-      text: item,
-    }));
-
-    const rerankedResults: RerankedResults = await cohere.rerank({
-      model: "rerank-english-v3.0",
-      documents: documents,
-      query: prompt,
-      topN: topN,
-      returnDocuments: true,
-    });
-
-    // transform reranked results back into a list of strings
-    const rerankedResultsStrings: string[] = rerankedResults.results
-      .filter((result) => result.document !== undefined)
-      .map((result) => result.document!.text);
-
-    return rerankedResultsStrings;
+    const [rerankedSummaries, rerankedOriginalTexts] = await Promise.all([
+      rerank(prompt, summaries, NUM_SUMMARIES),
+      rerank(prompt, originalTexts, NUM_ORIGINAL_TEXTS),
+    ]);
+    return [...rerankedSummaries, ...rerankedOriginalTexts];
   } catch (error) {
+    // If reranking is unavailable, fall back to plain similarity order.
     console.error(error);
-    return [];
+    return [
+      ...summaries.slice(0, NUM_SUMMARIES),
+      ...originalTexts.slice(0, NUM_ORIGINAL_TEXTS),
+    ];
   }
 };
 

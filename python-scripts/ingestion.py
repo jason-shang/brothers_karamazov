@@ -2,14 +2,14 @@ import json
 from langchain_community.document_loaders import TextLoader, DirectoryLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.vectorstores import SupabaseVectorStore
-from langchain_voyageai import VoyageAIEmbeddings
+from langchain_openai import OpenAIEmbeddings
 from supabase.client import create_client
 
 with open('config.json') as f:
     config = json.load(f)
     supabase_url = config["SUPABASE_URL"]
     supabase_service_key = config["SUPABASE_SERVICE_KEY"]
-    dev_voyageai_key = config["DEV_VOYAGEAI_KEY"]
+    ai_gateway_api_key = config["AI_GATEWAY_API_KEY"]
 
 chunk_sizes = {
     "summary.txt": 500,
@@ -39,9 +39,14 @@ def ingestTextToSupabase(path: str, chunk_sizes: dict) -> None:
         split_doc = text_splitter.split_documents([doc])
         split_docs.extend(split_doc)
 
-    # embedding model recommended by Anthropic
-    embeddings = VoyageAIEmbeddings(
-        voyage_api_key=dev_voyageai_key, model="voyage-large-2"
+    # Voyage embeddings through Vercel AI Gateway. Model and dimensions must
+    # match lib/gateway.ts and the documents_v2.embedding column.
+    embeddings = OpenAIEmbeddings(
+        model="voyage/voyage-4",
+        dimensions=1024,
+        api_key=ai_gateway_api_key,
+        base_url="https://ai-gateway.vercel.sh/v1",
+        check_embedding_ctx_length=False,  # don't tokenize with OpenAI's tokenizer
     )
 
     supabase_client = create_client(supabase_url, supabase_service_key)
@@ -50,8 +55,8 @@ def ingestTextToSupabase(path: str, chunk_sizes: dict) -> None:
         split_docs,
         embedding=embeddings,
         client=supabase_client,
-        table_name="documents",
-        query_name="match_documents",
+        table_name="documents_v2",
+        query_name="match_documents_v2",
         chunk_size=100, # batch size for inserting embeddings into the documents table
     )
 
