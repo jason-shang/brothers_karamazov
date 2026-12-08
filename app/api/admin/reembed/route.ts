@@ -13,6 +13,15 @@ const BATCH_SIZE = 40;
 const MAX_BATCHES_PER_CALL = 6;
 
 export async function GET() {
+  try {
+    return await run();
+  } catch (error) {
+    console.error(error);
+    return Response.json({ ok: false, error: String(error) }, { status: 500 });
+  }
+}
+
+async function run() {
   if (process.env.VERCEL_ENV !== "preview") {
     return new Response("Not found", { status: 404 });
   }
