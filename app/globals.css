@@ -4,44 +4,89 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 20 14.3% 4.1%;
+    --background: 228 36% 6%;
+    --foreground: 38 44% 90%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 20 14.3% 4.1%;
+    --card: 226 30% 9%;
+    --card-foreground: 38 44% 90%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 20 14.3% 4.1%;
+    --popover: 226 30% 9%;
+    --popover-foreground: 38 44% 90%;
 
-    --primary: 24 9.8% 10%;
-    --primary-foreground: 60 9.1% 97.8%;
+    --primary: 37 72% 64%;
+    --primary-foreground: 228 36% 8%;
 
-    --secondary: 60 4.8% 95.9%;
-    --secondary-foreground: 24 9.8% 10%;
+    --secondary: 224 24% 15%;
+    --secondary-foreground: 38 40% 88%;
 
-    --muted: 60 4.8% 95.9%;
-    --muted-foreground: 25 5.3% 44.7%;
+    --muted: 224 22% 14%;
+    --muted-foreground: 34 18% 64%;
 
-    --accent: 60 4.8% 95.9%;
-    --accent-foreground: 24 9.8% 10%;
+    --accent: 37 64% 58%;
+    --accent-foreground: 228 36% 8%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 60 9.1% 97.8%;
+    --destructive: 0 70% 52%;
+    --destructive-foreground: 38 44% 94%;
 
-    --border: 20 5.9% 90%;
-    --input: 20 5.9% 90%;
-    --ring: 20 14.3% 4.1%;
+    --border: 37 32% 24%;
+    --input: 224 22% 18%;
+    --ring: 37 72% 64%;
 
-    --radius: 0.5rem;
+    --radius: 0.6rem;
   }
 
-}
-
-@layer base {
   * {
     @apply border-border;
   }
+
+  html,
   body {
-    @apply bg-background text-foreground;
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #0a0c16;
+    color: #f3ead8;
   }
+}
+
+/* Custom ink-and-gold scrollbars for the salon & chronicle drawers */
+.prose-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.prose-scroll::-webkit-scrollbar-track {
+  background: rgba(12, 15, 28, 0.35);
+}
+
+.prose-scroll::-webkit-scrollbar-thumb {
+  background: rgba(212, 173, 106, 0.32);
+  border-radius: 9999px;
+}
+
+.prose-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(232, 193, 122, 0.55);
+}
+
+/* Subtle archival vignette over the WebGL canvas */
+.living-prose-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(9, 11, 20, 0) 46%,
+    rgba(6, 8, 16, 0.56) 100%
+  );
+}
+
+@keyframes gentlePulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-ink-pulse {
+  animation: gentlePulse 3.2s ease-in-out infinite;
 }

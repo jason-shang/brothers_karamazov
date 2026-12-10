@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseURL, getSupabaseKey } from "@/lib/utils";
 
-const supabase = createClient(getSupabaseURL(), getSupabaseKey());
-
 export async function GET(req: Request) {
   const authHeader = req.headers.get("Authorization");
   const expected = `Bearer ${process.env.CRON_SECRET}`;
@@ -16,6 +14,8 @@ export async function GET(req: Request) {
   }
 
   try {
+    const supabase = createClient(getSupabaseURL(), getSupabaseKey());
+
     // keep Supabase project alive
     // combined read + write activity
     const { data, error } = await supabase
