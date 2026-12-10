@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import CustomTimeline from "@/components/customTimeline";
 import CharacterButton from "../components/characterButton";
+import Link from "next/link";
 
 export default function Home() {
   const [scene, setScene] = useState("scene1");
@@ -28,6 +29,12 @@ export default function Home() {
 
   return (
     <main>
+      <Link
+        href="/town"
+        className="fixed top-4 right-4 z-20 rounded-full bg-black/70 px-4 py-2 text-sm font-medium text-amber-200 shadow-lg backdrop-blur hover:bg-black/85"
+      >
+        Walk the town (beta) →
+      </Link>
       <div className="flex w-full min-h-screen">
         <div className="fixed top-0 left-0 w-1/5 min-h-screen z-10">
           <CustomTimeline scene={scene} setScene={setScene} />
