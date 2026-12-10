@@ -7,6 +7,7 @@ import "./globals.css";
 const cormorant = Cormorant_Garamond({
   subsets: ["latin", "cyrillic"],
   weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
   variable: "--font-display",
 });
 
@@ -37,15 +38,17 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const isVercel = Boolean(process.env.VERCEL);
+
   return (
     <html
       lang="en"
       className={`${cormorant.variable} ${ebGaramond.variable} ${inter.variable}`}
     >
-      <body className="bg-[#120c08] font-sans text-[#f3e3c3] antialiased selection:bg-[#d8a74e]/35 selection:text-[#fff4d6]">
+      <body className="bg-[#140c08] font-serif text-[#f3e3c3] antialiased selection:bg-[#d8a74e]/35 selection:text-[#fff4d6]">
         {children}
-        <Analytics />
-        <SpeedInsights />
+        {isVercel && <Analytics />}
+        {isVercel && <SpeedInsights />}
       </body>
     </html>
   );

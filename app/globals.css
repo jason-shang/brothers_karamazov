@@ -32,7 +32,7 @@
     --input: 36 38% 28%;
     --ring: 39 68% 58%;
 
-    --radius: 0.35rem;
+    --radius: 0.125rem;
   }
 
   * {
@@ -43,7 +43,7 @@
   body {
     height: 100%;
     overflow: hidden;
-    background-color: #120c08;
+    background-color: #140c08;
     color: #f3e3c3;
   }
 }
@@ -60,19 +60,46 @@
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
 }
 
+/* Antique engraved brass-and-walnut gallery plaque double rule */
+.bookbinder-plaque {
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 168, 86, 0.24),
+    0 6px 18px rgba(0, 0, 0, 0.72);
+}
+
+/* Warm stitched leather-and-vellum bookbinder panel surface */
+.folio-panel-surface {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(124, 78, 38, 0.16), transparent 62%),
+    linear-gradient(180deg, #1d120b 0%, #160e09 48%, #130b07 100%);
+}
+
+/* Hand-stamped crimson wax-seal button */
+.wax-seal-btn {
+  background: radial-gradient(circle at 35% 30%, #8c2820 0%, #681b15 62%, #4a120e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 214, 152, 0.34),
+    inset 0 -2px 4px rgba(26, 6, 4, 0.55),
+    0 3px 10px rgba(0, 0, 0, 0.52);
+}
+
+.wax-seal-btn:hover:not(:disabled) {
+  background: radial-gradient(circle at 35% 30%, #a23026 0%, #782019 62%, #54140f 100%);
+}
+
 .kirigami-scroll::-webkit-scrollbar {
   width: 5px;
 }
 
 .kirigami-scroll::-webkit-scrollbar-track {
-  background: rgba(24, 15, 10, 0.5);
+  background: rgba(24, 15, 10, 0.55);
 }
 
 .kirigami-scroll::-webkit-scrollbar-thumb {
-  background: rgba(201, 157, 78, 0.45);
-  border-radius: 9999px;
+  background: rgba(196, 151, 74, 0.42);
+  border-radius: 1px;
 }
 
 .kirigami-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(232, 187, 104, 0.72);
+  background: rgba(228, 184, 102, 0.7);
 }

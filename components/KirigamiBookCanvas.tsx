@@ -13,18 +13,23 @@ import {
   createBirchTreeLayerTexture,
   createBookPageTexture,
   createCameoPortraitTexture,
+  createCandleFlameTexture,
   createCourthouseColonnadeTexture,
+  createCourtroomBackdropTexture,
   createFiligreeCarriageTexture,
   createGarretArchTexture,
   createLeatherCoverTexture,
   createMetropolisTavernArchTexture,
+  createMokroeBackdropTexture,
   createMokroePavilionArchTexture,
   createMonasteryArchTexture,
   createOnionDomeSkylineTexture,
   createParlorMirrorArchTexture,
-  createQuoteRibbonTexture,
+  createSoftMoteTexture,
+  createStackedPagesEdgeTexture,
   createStarlitGardenArchTexture,
   createStreetlampTexture,
+  createStudyBackdropTexture,
   createTavernBackdropTexture,
   createWalnutDeskTexture,
 } from "@/lib/kirigamiTextures";
@@ -38,7 +43,6 @@ interface KirigamiBookCanvasProps {
   scene: SceneId;
   activeCharacter: CharacterEncounter | null;
   onSelectCharacter: (encounter: CharacterEncounter) => void;
-  ribbonQuote: RibbonQuoteData | null;
 }
 
 interface HingePlane {
@@ -58,26 +62,37 @@ interface ActSceneBundle {
   root: THREE.Group;
   hinges: HingePlane[];
   characters: CharacterNode[];
-  flickerLights: { light: THREE.PointLight; baseIntensity: number; phase: number }[];
+  flickerLights: {
+    light: THREE.PointLight;
+    flame?: THREE.Sprite;
+    baseIntensity: number;
+    baseFlameScale?: number;
+    phase: number;
+  }[];
 }
+
+// Wall-clock page-turn choreography durations (smooth ~1s total at any framerate)
+const FOLD_MS = 260;
+const TURN_MS = 340;
+const UNFOLD_MS = 380;
 
 function createCurvedPageGeometry(
   width: number,
   depth: number,
   side: "left" | "right"
 ): THREE.BufferGeometry {
-  const geom = new THREE.PlaneGeometry(width, depth, 28, 12);
+  const geom = new THREE.PlaneGeometry(width, depth, 32, 12);
   geom.rotateX(-Math.PI / 2);
   const pos = geom.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
-    // Normalize u in [0, 1] from spine (0) to outer edge (1)
+    // Normalize u in [0, 1] from spine crease (0) to outer page fore-edge (1)
     const u =
       side === "left"
         ? (width / 2 - x) / width
         : (x + width / 2) / width;
-    // Gentle real-book arch: dips slightly into spine gutter, arches softly across page
-    const arch = Math.sin(u * Math.PI) * 0.24 - Math.exp(-u * 6) * 0.08;
+    // Smooth natural book-page arch dipping cleanly into a shared V-gutter at u = 0
+    const arch = Math.sin(u * Math.PI) * 0.23 - Math.exp(-u * 6.5) * 0.085;
     pos.setY(i, arch);
   }
   geom.computeVertexNormals();
@@ -104,10 +119,10 @@ function createKirigamiSheet(
     transparent: opts?.transparent ?? true,
     alphaTest: opts?.alphaTest ?? 0.42,
     side: THREE.DoubleSide,
-    roughness: opts?.roughness ?? 0.72,
-    metalness: 0.08,
+    roughness: opts?.roughness ?? 0.78,
+    metalness: 0.05,
     emissive: new THREE.Color(opts?.emissive ?? 0x3a210c),
-    emissiveIntensity: opts?.emissiveIntensity ?? 0.16,
+    emissiveIntensity: opts?.emissiveIntensity ?? 0.14,
   });
   const mesh = new THREE.Mesh(geom, mat);
   mesh.castShadow = true;
@@ -115,38 +130,29 @@ function createKirigamiSheet(
   return mesh;
 }
 
-function createQuoteRibbonGeometry(
-  width: number,
-  height: number
-): THREE.BufferGeometry {
-  const geom = new THREE.PlaneGeometry(width, height, 36, 4);
-  const pos = geom.attributes.position;
-  const halfW = width / 2;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const normX = x / halfW; // [-1, 1]
-    // Graceful eyebrow halo arch curving over the active archway, unmirrored & crisp
-    const archY = Math.cos(normX * (Math.PI / 2)) * 0.18;
-    const curveZ = -normX * normX * 0.22;
-    pos.setY(i, y + archY);
-    pos.setZ(i, curveZ);
-  }
-  geom.computeVertexNormals();
-  return geom;
+// Notched-V-tail crimson silk bookmark ribbon shape
+function createNotchedRibbonGeometry(width: number, length: number): THREE.ShapeGeometry {
+  const hw = width / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, 0);
+  shape.lineTo(hw, 0);
+  shape.lineTo(hw, -length);
+  shape.lineTo(0, -length + width * 0.72);
+  shape.lineTo(-hw, -length);
+  shape.closePath();
+  return new THREE.ShapeGeometry(shape);
 }
 
 // Estimate page surface height at a given world X so every set-piece seats flush on the curved page
 function pageSurfaceY(worldX: number): number {
-  const u = Math.min(1, Math.abs(worldX) / 4.25);
-  return 0.18 + Math.sin(u * Math.PI) * 0.23 - Math.exp(-u * 6) * 0.07;
+  const u = Math.min(1, Math.abs(worldX) / 4.28);
+  return 0.19 + Math.sin(u * Math.PI) * 0.23 - Math.exp(-u * 6.5) * 0.085;
 }
 
 export default function KirigamiBookCanvas({
   scene,
   activeCharacter,
   onSelectCharacter,
-  ribbonQuote,
 }: KirigamiBookCanvasProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const labelRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -154,31 +160,28 @@ export default function KirigamiBookCanvas({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [isTurning, setIsTurning] = useState(false);
 
-  // Refs synced with latest React props so the 60fps loop never tears down WebGL
+  // Refs synced with latest React props so the animation loop never tears down WebGL
   const sceneRef = useRef<SceneId>(scene);
   const activeCharRef = useRef<CharacterEncounter | null>(activeCharacter);
   const hoveredIdRef = useRef<string | null>(null);
   const onSelectRef = useRef(onSelectCharacter);
-  const ribbonQuoteRef = useRef<RibbonQuoteData | null>(ribbonQuote);
 
-  // Trigger page-turn state shared with animation loop
+  // Start Act I ALREADY unfolded on frame 1 (phase: "idle") so every character is immediately clickable!
   const turnStateRef = useRef<{
     currentScene: SceneId;
     targetScene: SceneId;
     phase: "idle" | "folding" | "turning" | "unfolding";
     progress: number;
+    phaseStartMs: number;
     direction: 1 | -1;
   }>({
     currentScene: scene,
     targetScene: scene,
-    phase: "unfolding",
-    progress: 0,
+    phase: "idle",
+    progress: 1,
+    phaseStartMs: 0,
     direction: 1,
   });
-
-  const ribbonRebuildRef = useRef<((q: RibbonQuoteData | null) => void) | null>(
-    null
-  );
 
   useEffect(() => {
     onSelectRef.current = onSelectCharacter;
@@ -193,13 +196,6 @@ export default function KirigamiBookCanvas({
   }, [hoveredId]);
 
   useEffect(() => {
-    ribbonQuoteRef.current = ribbonQuote;
-    if (ribbonRebuildRef.current) {
-      ribbonRebuildRef.current(ribbonQuote);
-    }
-  }, [ribbonQuote]);
-
-  useEffect(() => {
     const prev = sceneRef.current;
     sceneRef.current = scene;
     if (prev !== scene) {
@@ -210,6 +206,7 @@ export default function KirigamiBookCanvas({
         targetScene: scene,
         phase: "folding",
         progress: 0,
+        phaseStartMs: performance.now(),
         direction: nextIdx >= prevIdx ? 1 : -1,
       };
       setIsTurning(true);
@@ -238,14 +235,14 @@ export default function KirigamiBookCanvas({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.1;
     container.appendChild(renderer.domElement);
 
     const threeScene = new THREE.Scene();
-    threeScene.background = new THREE.Color(0x140d09);
-    threeScene.fog = new THREE.FogExp2(0x160e09, 0.036);
+    threeScene.background = new THREE.Color(0x160e09);
+    threeScene.fog = new THREE.FogExp2(0x19100a, 0.028);
 
     const camera = new THREE.PerspectiveCamera(
       36,
@@ -254,14 +251,14 @@ export default function KirigamiBookCanvas({
       60
     );
     camera.position.set(0, 4.15, 7.65);
-    const currentLookAt = new THREE.Vector3(0, 1.05, 0.08);
+    const currentLookAt = new THREE.Vector3(0, 1.04, 0.08);
     camera.lookAt(currentLookAt);
 
     // ── Warm Museum Candlelight Rig ───────────────────────────────────────
     const hemiLight = new THREE.HemisphereLight(0xffe6bd, 0x26150c, 0.72);
     threeScene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffd79e, 1.35);
+    const keyLight = new THREE.DirectionalLight(0xffd79e, 1.32);
     keyLight.position.set(-2.2, 7.2, 4.6);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.width = 1024;
@@ -275,8 +272,8 @@ export default function KirigamiBookCanvas({
     keyLight.shadow.bias = -0.001;
     threeScene.add(keyLight);
 
-    // Warm golden backlight shining THROUGH the lacy kirigami paper cutouts!
-    const backGlowLight = new THREE.PointLight(0xffa947, 5.2, 13, 1.5);
+    // Warm golden backlight shining THROUGH the hand-cut Russian vytynanka paper cutouts
+    const backGlowLight = new THREE.PointLight(0xffa947, 5.0, 13, 1.5);
     backGlowLight.position.set(0, 2.2, -2.55);
     threeScene.add(backGlowLight);
 
@@ -285,14 +282,37 @@ export default function KirigamiBookCanvas({
     focusSpot.position.set(0, 2.1, 1.2);
     threeScene.add(focusSpot);
 
-    // ── Dark Walnut Library Desk ──────────────────────────────────────────
+    // ── Warm Candlelit Study Backdrop (Eliminates Flat Pitch-Black Void & Horizon Seam) ──
+    const studyBackTex = trackTex(createStudyBackdropTexture());
+    const studyBackGeom = new THREE.CylinderGeometry(
+      14.5,
+      14.5,
+      10.5,
+      36,
+      1,
+      true,
+      Math.PI * 0.65,
+      Math.PI * 0.7
+    );
+    disposableGeometries.push(studyBackGeom);
+    const studyBackMat = new THREE.MeshBasicMaterial({
+      map: studyBackTex,
+      side: THREE.BackSide,
+      fog: false,
+    });
+    disposableMaterials.push(studyBackMat);
+    const studyBackdrop = new THREE.Mesh(studyBackGeom, studyBackMat);
+    studyBackdrop.position.set(0, 4.3, 4.8);
+    threeScene.add(studyBackdrop);
+
+    // ── Dark Walnut Library Desk with Inlaid Blotter ──────────────────────
     const deskTex = trackTex(createWalnutDeskTexture());
-    const deskGeom = new THREE.PlaneGeometry(28, 18);
+    const deskGeom = new THREE.PlaneGeometry(30, 22);
     disposableGeometries.push(deskGeom);
     const deskMat = new THREE.MeshStandardMaterial({
       map: deskTex,
-      roughness: 0.62,
-      metalness: 0.08,
+      roughness: 0.66,
+      metalness: 0.06,
     });
     disposableMaterials.push(deskMat);
     const deskMesh = new THREE.Mesh(deskGeom, deskMat);
@@ -301,72 +321,97 @@ export default function KirigamiBookCanvas({
     deskMesh.receiveShadow = true;
     threeScene.add(deskMesh);
 
-    // ── Antique Leather-Bound Open Folio ──────────────────────────────────
+    // ── Antique Leather-Bound Open Folio with Seamless Spine & Striated Page Blocks ──
     const bookGroup = new THREE.Group();
     threeScene.add(bookGroup);
 
     const leatherTex = trackTex(createLeatherCoverTexture());
     const leatherMat = new THREE.MeshStandardMaterial({
       map: leatherTex,
-      roughness: 0.72,
-      metalness: 0.14,
+      roughness: 0.76,
+      metalness: 0.1,
     });
     disposableMaterials.push(leatherMat);
 
-    // Left & right embossed leather covers
+    // Left & right embossed Morocco leather covers
     const coverGeom = new THREE.BoxGeometry(4.56, 0.12, 5.64);
     disposableGeometries.push(coverGeom);
     const leftCover = new THREE.Mesh(coverGeom, leatherMat);
-    leftCover.position.set(-2.34, -0.06, 0);
+    leftCover.position.set(-2.3, -0.06, 0);
     leftCover.receiveShadow = true;
     bookGroup.add(leftCover);
 
     const rightCover = new THREE.Mesh(coverGeom, leatherMat);
-    rightCover.position.set(2.34, -0.06, 0);
+    rightCover.position.set(2.3, -0.06, 0);
     rightCover.receiveShadow = true;
     bookGroup.add(rightCover);
 
-    // Central spine cradle
-    const spineGeom = new THREE.CylinderGeometry(0.22, 0.22, 5.66, 16, 1, false, Math.PI / 2, Math.PI);
+    // Recessed leather spine cradle seated strictly beneath the seamless V-gutter
+    const spineGeom = new THREE.CylinderGeometry(
+      0.18,
+      0.18,
+      5.64,
+      16,
+      1,
+      false,
+      Math.PI / 2,
+      Math.PI
+    );
     spineGeom.rotateX(Math.PI / 2);
     disposableGeometries.push(spineGeom);
     const spineMesh = new THREE.Mesh(spineGeom, leatherMat);
-    spineMesh.position.set(0, -0.04, 0);
+    spineMesh.position.set(0, -0.08, 0);
     bookGroup.add(spineMesh);
 
-    // Stacked gilt-edged parchment blocks underneath the curved top spread
-    const blockGeom = new THREE.BoxGeometry(4.26, 0.2, 5.26);
+    // Finely striated stacked parchment blocks underneath the curved top spread
+    const stackedEdgeTex = trackTex(createStackedPagesEdgeTexture());
+    const blockGeom = new THREE.BoxGeometry(4.26, 0.2, 5.24);
     disposableGeometries.push(blockGeom);
-    const giltEdgeMat = new THREE.MeshStandardMaterial({
-      color: 0xd9b372,
-      roughness: 0.52,
-      metalness: 0.25,
+    const pageEdgeMat = new THREE.MeshStandardMaterial({
+      map: stackedEdgeTex,
+      roughness: 0.72,
+      metalness: 0.08,
     });
-    disposableMaterials.push(giltEdgeMat);
-    const leftBlock = new THREE.Mesh(blockGeom, giltEdgeMat);
-    leftBlock.position.set(-2.17, 0.08, 0);
+    const pageTopUnderMat = new THREE.MeshStandardMaterial({
+      color: 0xdcc090,
+      roughness: 0.85,
+      metalness: 0.02,
+    });
+    disposableMaterials.push(pageEdgeMat, pageTopUnderMat);
+    const blockMats = [
+      pageEdgeMat,
+      pageEdgeMat,
+      pageTopUnderMat,
+      pageTopUnderMat,
+      pageEdgeMat,
+      pageEdgeMat,
+    ];
+
+    const leftBlock = new THREE.Mesh(blockGeom, blockMats);
+    leftBlock.position.set(-2.14, 0.06, 0);
     leftBlock.castShadow = true;
     leftBlock.receiveShadow = true;
     bookGroup.add(leftBlock);
 
-    const rightBlock = new THREE.Mesh(blockGeom, giltEdgeMat);
-    rightBlock.position.set(2.17, 0.08, 0);
+    const rightBlock = new THREE.Mesh(blockGeom, blockMats);
+    rightBlock.position.set(2.14, 0.06, 0);
     rightBlock.castShadow = true;
     rightBlock.receiveShadow = true;
     bookGroup.add(rightBlock);
 
-    // Crimson silk bookmark ribbon draped down the front gutter
-    const ribbonBookmarkGeom = new THREE.PlaneGeometry(0.18, 1.35);
+    // Notched-V-tail crimson silk bookmark ribbon draped over the front gutter onto the desk
+    const ribbonBookmarkGeom = createNotchedRibbonGeometry(0.19, 1.48);
     disposableGeometries.push(ribbonBookmarkGeom);
     const ribbonBookmarkMat = new THREE.MeshStandardMaterial({
-      color: 0x7d1c17,
-      roughness: 0.55,
+      color: 0x7a1b16,
+      roughness: 0.62,
+      metalness: 0.04,
       side: THREE.DoubleSide,
     });
     disposableMaterials.push(ribbonBookmarkMat);
     const ribbonBookmark = new THREE.Mesh(ribbonBookmarkGeom, ribbonBookmarkMat);
-    ribbonBookmark.rotation.x = -Math.PI / 2 + 0.16;
-    ribbonBookmark.position.set(0, 0.05, 2.88);
+    ribbonBookmark.rotation.x = -Math.PI / 2 + 0.14;
+    ribbonBookmark.position.set(0, 0.12, 2.38);
     bookGroup.add(ribbonBookmark);
 
     // Pre-generate printed parchment spread textures for all 4 Acts
@@ -392,29 +437,30 @@ export default function KirigamiBookCanvas({
       },
     };
 
-    const leftPageGeom = createCurvedPageGeometry(4.24, 5.2, "left");
-    const rightPageGeom = createCurvedPageGeometry(4.24, 5.2, "right");
+    // Pages meet FLUSH at x = 0 with a realistic continuous V-dip crease (zero gap!)
+    const leftPageGeom = createCurvedPageGeometry(4.28, 5.2, "left");
+    const rightPageGeom = createCurvedPageGeometry(4.28, 5.2, "right");
     disposableGeometries.push(leftPageGeom, rightPageGeom);
 
     const leftPageMat = new THREE.MeshStandardMaterial({
       map: pageTextures[sceneRef.current].left,
-      roughness: 0.85,
-      metalness: 0.02,
+      roughness: 0.88,
+      metalness: 0.01,
     });
     const rightPageMat = new THREE.MeshStandardMaterial({
       map: pageTextures[sceneRef.current].right,
-      roughness: 0.85,
-      metalness: 0.02,
+      roughness: 0.88,
+      metalness: 0.01,
     });
     disposableMaterials.push(leftPageMat, rightPageMat);
 
     const leftPageMesh = new THREE.Mesh(leftPageGeom, leftPageMat);
-    leftPageMesh.position.set(-2.12, 0.19, 0);
+    leftPageMesh.position.set(-2.13, 0.19, 0);
     leftPageMesh.receiveShadow = true;
     bookGroup.add(leftPageMesh);
 
     const rightPageMesh = new THREE.Mesh(rightPageGeom, rightPageMat);
-    rightPageMesh.position.set(2.12, 0.19, 0);
+    rightPageMesh.position.set(2.13, 0.19, 0);
     rightPageMesh.receiveShadow = true;
     bookGroup.add(rightPageMesh);
 
@@ -424,20 +470,20 @@ export default function KirigamiBookCanvas({
     turnPagePivot.visible = false;
     bookGroup.add(turnPagePivot);
 
-    const turnPageGeom = new THREE.PlaneGeometry(4.22, 5.18, 16, 4);
+    const turnPageGeom = new THREE.PlaneGeometry(4.26, 5.18, 16, 4);
     turnPageGeom.rotateX(-Math.PI / 2);
-    turnPageGeom.translate(2.11, 0, 0);
+    turnPageGeom.translate(2.13, 0, 0);
     disposableGeometries.push(turnPageGeom);
     const turnPageMat = new THREE.MeshStandardMaterial({
       map: pageTextures.scene1.right,
-      roughness: 0.82,
+      roughness: 0.84,
       side: THREE.DoubleSide,
     });
     disposableMaterials.push(turnPageMat);
     const turnPageMesh = new THREE.Mesh(turnPageGeom, turnPageMat);
     turnPagePivot.add(turnPageMesh);
 
-    // ── Shared Procedural Kirigami Textures ───────────────────────────────
+    // ── Shared Handcrafted Kirigami Textures ──────────────────────────────
     const texMonasteryArch = trackTex(createMonasteryArchTexture());
     const texOnionSkyline = trackTex(createOnionDomeSkylineTexture());
     const texBirchWarm = trackTex(createBirchTreeLayerTexture(false));
@@ -445,12 +491,15 @@ export default function KirigamiBookCanvas({
     const texCarriage = trackTex(createFiligreeCarriageTexture());
     const texTavernArch = trackTex(createMetropolisTavernArchTexture());
     const texTavernBack = trackTex(createTavernBackdropTexture());
+    const texMokroeBack = trackTex(createMokroeBackdropTexture());
+    const texCourtBack = trackTex(createCourtroomBackdropTexture());
     const texGardenArch = trackTex(createStarlitGardenArchTexture());
     const texMokroeArch = trackTex(createMokroePavilionArchTexture());
     const texGarretArch = trackTex(createGarretArchTexture());
     const texStreetlamp = trackTex(createStreetlampTexture());
     const texParlorArch = trackTex(createParlorMirrorArchTexture());
     const texCourtColonnade = trackTex(createCourthouseColonnadeTexture());
+    const texCandleFlame = trackTex(createCandleFlameTexture());
 
     // Helper: add a hinged kirigami paper plane onto an Act bundle
     const addHingedLayer = (
@@ -470,7 +519,7 @@ export default function KirigamiBookCanvas({
       return hinge;
     };
 
-    // Helper: add an antique cameo portrait standee for a canonical encounter
+    // Helper: add a hand-tinted mezzotint cameo portrait standee
     const addCameoStandee = (
       bundle: ActSceneBundle,
       encounter: CharacterEncounter,
@@ -490,10 +539,10 @@ export default function KirigamiBookCanvas({
         transparent: true,
         alphaTest: 0.42,
         side: THREE.DoubleSide,
-        roughness: 0.56,
-        metalness: 0.12,
-        emissive: new THREE.Color(0x523114),
-        emissiveIntensity: 0.22,
+        roughness: 0.68,
+        metalness: 0.06,
+        emissive: new THREE.Color(0x4b2c12),
+        emissiveIntensity: 0.18,
       });
       disposableMaterials.push(mat);
       const mesh = new THREE.Mesh(geom, mat);
@@ -518,44 +567,86 @@ export default function KirigamiBookCanvas({
       });
     };
 
-    // Helper: small glowing miniature brass candle / oil lamp prop (open-air)
-    const createBrassLampProp = (
+    // Shared materials for slender ivory beeswax taper candles (replaces white-egg SphereGeometry!)
+    const tarnishedBrassMat = new THREE.MeshStandardMaterial({
+      color: 0xb6873b,
+      roughness: 0.44,
+      metalness: 0.68,
+    });
+    const beeswaxMat = new THREE.MeshStandardMaterial({
+      color: 0xf4e3be,
+      roughness: 0.78,
+      metalness: 0.02,
+      emissive: new THREE.Color(0x6e4318),
+      emissiveIntensity: 0.22,
+    });
+    const candleFlameSpriteMat = new THREE.SpriteMaterial({
+      map: texCandleFlame,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    disposableMaterials.push(tarnishedBrassMat, beeswaxMat, candleFlameSpriteMat);
+
+    const createBeeswaxCandleProp = (
       bundle: ActSceneBundle,
       scale = 1,
       lightColor = 0xffb347,
-      lightIntensity = 2.8
+      lightIntensity = 2.6
     ): THREE.Group => {
       const prop = new THREE.Group();
-      const brassMat = new THREE.MeshStandardMaterial({
-        color: 0xd4a44a,
-        roughness: 0.3,
-        metalness: 0.78,
-      });
-      const flameMat = new THREE.MeshBasicMaterial({ color: 0xfff3bf });
-      disposableMaterials.push(brassMat, flameMat);
 
-      const baseGeom = new THREE.CylinderGeometry(0.08 * scale, 0.12 * scale, 0.08 * scale, 12);
-      const stemGeom = new THREE.CylinderGeometry(0.03 * scale, 0.04 * scale, 0.14 * scale, 10);
-      const globeGeom = new THREE.SphereGeometry(0.085 * scale, 12, 10);
-      disposableGeometries.push(baseGeom, stemGeom, globeGeom);
+      // Tarnished brass saucer & candle cup
+      const saucerGeom = new THREE.CylinderGeometry(
+        0.105 * scale,
+        0.078 * scale,
+        0.028 * scale,
+        14
+      );
+      const cupGeom = new THREE.CylinderGeometry(
+        0.044 * scale,
+        0.036 * scale,
+        0.045 * scale,
+        12
+      );
+      // Slender ivory beeswax taper + slight melted wax rim
+      const taperGeom = new THREE.CylinderGeometry(
+        0.026 * scale,
+        0.031 * scale,
+        0.22 * scale,
+        10
+      );
+      const dripGeom = new THREE.TorusGeometry(0.028 * scale, 0.008 * scale, 6, 12);
+      dripGeom.rotateX(Math.PI / 2);
+      disposableGeometries.push(saucerGeom, cupGeom, taperGeom, dripGeom);
 
-      const base = new THREE.Mesh(baseGeom, brassMat);
-      base.position.y = 0.04 * scale;
-      const stem = new THREE.Mesh(stemGeom, brassMat);
-      stem.position.y = 0.15 * scale;
-      const globe = new THREE.Mesh(globeGeom, flameMat);
-      globe.scale.set(0.85, 1.35, 0.85);
-      globe.position.y = 0.3 * scale;
+      const saucer = new THREE.Mesh(saucerGeom, tarnishedBrassMat);
+      saucer.position.y = 0.014 * scale;
+      const cup = new THREE.Mesh(cupGeom, tarnishedBrassMat);
+      cup.position.y = 0.045 * scale;
+      const taper = new THREE.Mesh(taperGeom, beeswaxMat);
+      taper.position.y = 0.165 * scale;
+      const drip = new THREE.Mesh(dripGeom, beeswaxMat);
+      drip.position.y = 0.268 * scale;
+
+      // Delicate billboarded teardrop flame sprite
+      const flame = new THREE.Sprite(candleFlameSpriteMat);
+      const flameW = 0.14 * scale;
+      const flameH = 0.24 * scale;
+      flame.scale.set(flameW, flameH, 1);
+      flame.position.y = 0.345 * scale;
 
       const light = new THREE.PointLight(lightColor, lightIntensity, 4.2, 1.8);
-      light.position.set(0, 0.36 * scale, 0.08);
+      light.position.set(0, 0.38 * scale, 0.08);
       bundle.flickerLights.push({
         light,
+        flame,
         baseIntensity: lightIntensity,
+        baseFlameScale: scale,
         phase: Math.random() * Math.PI * 2,
       });
 
-      prop.add(base, stem, globe, light);
+      prop.add(saucer, cup, taper, drip, flame, light);
       return prop;
     };
 
@@ -567,7 +658,7 @@ export default function KirigamiBookCanvas({
       scene4: { root: new THREE.Group(), hinges: [], characters: [], flickerLights: [] },
     };
 
-    // --- ACT I: Monastery Arch & Carriage (Left) + Shared Metropolis Tavern (Right) ---
+    // --- ACT I: Monastery Arch & De-Stacked Carriage (Left) + Shared Metropolis Tavern (Right) ---
     {
       const b = actBundles.scene1;
       const chars = getCharactersForScene("scene1");
@@ -576,27 +667,27 @@ export default function KirigamiBookCanvas({
       const ivan = chars.find((c) => c.character === "Ivan-roleplay")!;
       const alyosha = chars.find((c) => c.character === "Alyosha-roleplay")!;
 
-      // Left page layered kirigami: Onion-dome skyline -> Birch foliage -> Zossima + Candle -> Monastery Lace Arch -> Carriage + Fyodor
+      // Left page layered kirigami: Onion-dome skyline -> Weeping Birches -> Zossima + Beeswax Candle -> Monastery Arch -> De-Stacked Carriage & Fyodor
       addHingedLayer(b, createKirigamiSheet(texOnionSkyline, 2.95, 2.85), -2.05, -1.35, 0.0, 0.06);
-      addHingedLayer(b, createKirigamiSheet(texBirchWarm, 1.75, 2.35), -3.52, -0.45, 0.06, 0.14);
-      addHingedLayer(b, createKirigamiSheet(texBirchWarm, 1.35, 1.95), -0.78, -0.82, 0.08, -0.1);
+      addHingedLayer(b, createKirigamiSheet(texBirchWarm, 1.78, 2.38), -3.52, -0.45, 0.06, 0.14);
+      addHingedLayer(b, createKirigamiSheet(texBirchWarm, 1.38, 1.98), -0.78, -0.82, 0.08, -0.1);
 
-      addCameoStandee(b, zossima, 1.05, 1.28, 0.14, 0.08);
-      const zossimaCandle = createBrassLampProp(b, 0.85, 0xffbe63, 2.6);
-      addHingedLayer(b, zossimaCandle, -1.62, -0.22, 0.16);
+      addCameoStandee(b, zossima, 1.04, 1.28, 0.14, 0.08);
+      addHingedLayer(b, createBeeswaxCandleProp(b, 0.9, 0xffbe63, 2.5), -1.62, -0.22, 0.16);
 
       addHingedLayer(b, createKirigamiSheet(texMonasteryArch, 2.65, 2.52), -2.18, 0.12, 0.2, 0.08);
 
-      // Foreground inked road filigree carriage + Fyodor cameo
-      addHingedLayer(b, createKirigamiSheet(texCarriage, 2.15, 1.08), -2.25, 1.32, 0.28, 0.06);
-      addCameoStandee(b, fyodor, 0.82, 1.0, 0.32, 0.1);
+      // De-stacked foreground: Carriage sits fore-left (-2.72) and Fyodor stands cleanly to its right (-1.18),
+      // leaving Father Zossima inside the Monastery Arch 100% unobstructed!
+      addHingedLayer(b, createKirigamiSheet(texCarriage, 1.88, 0.94), -2.72, 1.26, 0.28, 0.08);
+      addCameoStandee(b, fyodor, 0.84, 1.02, 0.32, 0.12);
 
-      // Right page: ONE shared open-air Metropolis Tavern Archway framing Ivan & Alyosha across ONE candlelit table!
+      // Right page: Shared open-air Metropolis Tavern Archway with bespoke leaded-window backdrop
       addHingedLayer(
         b,
         createKirigamiSheet(texTavernBack, 2.75, 1.95, {
           emissive: 0x8f4d14,
-          emissiveIntensity: 0.42,
+          emissiveIntensity: 0.38,
           alphaTest: 0.2,
         }),
         2.06,
@@ -605,47 +696,52 @@ export default function KirigamiBookCanvas({
         -0.06
       );
 
-      // Single miniature tavern table with glowing brass oil lamp & two Russian glass tea tumblers
+      // Low-profile slender carved tavern table (y = 0.34) sitting cleanly BELOW Ivan & Alyosha's portraits!
       const tableGroup = new THREE.Group();
       const woodMat = new THREE.MeshStandardMaterial({
-        color: 0x4d2b15,
-        roughness: 0.65,
+        color: 0x452512,
+        roughness: 0.72,
       });
-      const glassMat = new THREE.MeshStandardMaterial({
-        color: 0xd96b27,
-        emissive: 0x702408,
-        emissiveIntensity: 0.4,
-        roughness: 0.2,
-        metalness: 0.15,
+      const teaGlassMat = new THREE.MeshStandardMaterial({
+        color: 0xd46b24,
+        emissive: 0x6e2708,
+        emissiveIntensity: 0.36,
+        roughness: 0.22,
+        metalness: 0.12,
       });
-      disposableMaterials.push(woodMat, glassMat);
-      const topGeom = new THREE.CylinderGeometry(0.56, 0.56, 0.055, 22);
-      const legGeom = new THREE.CylinderGeometry(0.06, 0.14, 0.52, 12);
-      const teaGeom = new THREE.CylinderGeometry(0.045, 0.04, 0.11, 10);
-      disposableGeometries.push(topGeom, legGeom, teaGeom);
+      disposableMaterials.push(woodMat, teaGlassMat);
+
+      const topGeom = new THREE.CylinderGeometry(0.42, 0.4, 0.04, 20);
+      const legGeom = new THREE.CylinderGeometry(0.042, 0.095, 0.32, 12);
+      const teaGeom = new THREE.CylinderGeometry(0.036, 0.032, 0.088, 10);
+      const samovarGeom = new THREE.CylinderGeometry(0.055, 0.065, 0.16, 12);
+      disposableGeometries.push(topGeom, legGeom, teaGeom, samovarGeom);
 
       const tableTop = new THREE.Mesh(topGeom, woodMat);
-      tableTop.position.y = 0.52;
+      tableTop.position.y = 0.32;
       tableTop.castShadow = true;
       const tableLeg = new THREE.Mesh(legGeom, woodMat);
-      tableLeg.position.y = 0.26;
+      tableLeg.position.y = 0.16;
 
-      const tavernLamp = createBrassLampProp(b, 1.05, 0xffb347, 3.8);
-      tavernLamp.position.y = 0.55;
+      const tavernCandle = createBeeswaxCandleProp(b, 0.88, 0xffb347, 3.6);
+      tavernCandle.position.set(0, 0.34, 0.04);
 
-      const teaLeft = new THREE.Mesh(teaGeom, glassMat);
-      teaLeft.position.set(-0.24, 0.6, 0.06);
-      const teaRight = new THREE.Mesh(teaGeom, glassMat);
-      teaRight.position.set(0.24, 0.6, 0.06);
+      const samovar = new THREE.Mesh(samovarGeom, tarnishedBrassMat);
+      samovar.position.set(0, 0.42, -0.14);
 
-      tableGroup.add(tableTop, tableLeg, tavernLamp, teaLeft, teaRight);
+      const teaLeft = new THREE.Mesh(teaGeom, teaGlassMat);
+      teaLeft.position.set(-0.2, 0.38, 0.08);
+      const teaRight = new THREE.Mesh(teaGeom, teaGlassMat);
+      teaRight.position.set(0.2, 0.38, 0.08);
+
+      tableGroup.add(tableTop, tableLeg, tavernCandle, samovar, teaLeft, teaRight);
       addHingedLayer(b, tableGroup, 2.06, 0.32, 0.16);
 
-      // Ivan (left seat) & Alyosha (right seat) cleanly flanking the same candlelit table
+      // Ivan (left seat) & Alyosha (right seat) framing the low tea table cleanly
       addCameoStandee(b, ivan, 0.96, 1.18, 0.2, 0.14);
       addCameoStandee(b, alyosha, 0.96, 1.18, 0.22, -0.16);
 
-      // Carved open-air Metropolis Tavern proscenium arch (ZERO front wall!)
+      // Carved open-air Metropolis Tavern proscenium arch
       addHingedLayer(b, createKirigamiSheet(texTavernArch, 3.05, 2.28), 2.06, 0.72, 0.26, -0.04);
     }
 
@@ -657,19 +753,19 @@ export default function KirigamiBookCanvas({
       const grushenka = chars.find((c) => c.character === "Grushenka")!;
       const dmitry = chars.find((c) => c.character === "Dmitry")!;
 
-      // Left page: Starlit garden birch foliage + Alyosha + garden lantern + Starlit Arch
+      // Left page: Starlit garden weeping birches + Alyosha + garden taper + Starlit Arch
       addHingedLayer(b, createKirigamiSheet(texBirchWarm, 1.85, 2.4), -3.35, -0.68, 0.04, 0.14);
       addHingedLayer(b, createKirigamiSheet(texBirchWarm, 1.55, 2.1), -0.95, -0.82, 0.06, -0.12);
       addCameoStandee(b, alyosha, 1.04, 1.26, 0.15, 0.06);
-      addHingedLayer(b, createBrassLampProp(b, 0.9, 0xffca7a, 2.8), -1.55, 0.45, 0.18);
+      addHingedLayer(b, createBeeswaxCandleProp(b, 0.9, 0xffca7a, 2.8), -1.55, 0.45, 0.18);
       addHingedLayer(b, createKirigamiSheet(texGardenArch, 2.62, 2.48), -2.1, 0.62, 0.24, 0.06);
 
-      // Right page: ONE shared Mokroe Banquet Pavilion Arch framing Grushenka & Dmitry
+      // Right page: Bespoke Mokroe starlit veranda backdrop + Grushenka & Dmitry + Mokroe Pavilion Arch
       addHingedLayer(
         b,
-        createKirigamiSheet(texTavernBack, 2.85, 2.0, {
-          emissive: 0x994910,
-          emissiveIntensity: 0.46,
+        createKirigamiSheet(texMokroeBack, 2.85, 2.0, {
+          emissive: 0x6b3a16,
+          emissiveIntensity: 0.4,
           alphaTest: 0.2,
         }),
         2.12,
@@ -679,7 +775,7 @@ export default function KirigamiBookCanvas({
       );
       addCameoStandee(b, grushenka, 0.98, 1.2, 0.18, 0.08);
       addCameoStandee(b, dmitry, 0.98, 1.2, 0.2, -0.08);
-      addHingedLayer(b, createBrassLampProp(b, 1.0, 0xffad42, 3.6), 2.12, 0.26, 0.16);
+      addHingedLayer(b, createBeeswaxCandleProp(b, 0.95, 0xffad42, 3.4), 2.12, 0.26, 0.16);
       addHingedLayer(b, createKirigamiSheet(texMokroeArch, 3.12, 2.34), 2.12, 0.72, 0.26, -0.04);
     }
 
@@ -691,28 +787,34 @@ export default function KirigamiBookCanvas({
       const ivan = chars.find((c) => c.character === "Ivan")!;
       const devil = chars.find((c) => c.character === "Ivan's Devil")!;
 
-      // Left page: Snow-laden birches + Smerdyakov + dim candle + Garret Window Arch
       addHingedLayer(b, createKirigamiSheet(texBirchSnow, 1.7, 2.35), -3.45, -0.75, 0.04, 0.12);
       addCameoStandee(b, smerdyakov, 0.98, 1.2, 0.14, 0.1);
-      addHingedLayer(b, createBrassLampProp(b, 0.75, 0xffba6b, 2.2), -2.02, 0.12, 0.16);
+      addHingedLayer(b, createBeeswaxCandleProp(b, 0.78, 0xffba6b, 2.2), -2.02, 0.12, 0.16);
       addHingedLayer(b, createKirigamiSheet(texGarretArch, 2.25, 2.25), -2.42, 0.48, 0.22, 0.12);
 
-      // Center (completely open-air, zero hut!): Lone carved Wrought-Iron Streetlamp + Ivan in the snowy lane
+      // Center open-air lane: Snow-laden birch + Lone Wrought-Iron Streetlamp + Ivan
       addHingedLayer(b, createKirigamiSheet(texBirchSnow, 1.5, 2.15), -0.35, -1.05, 0.06, 0.04);
-      addHingedLayer(b, createKirigamiSheet(texStreetlamp, 1.12, 2.12, { alphaTest: 0.22 }), -0.46, 0.52, 0.18, 0.02);
-      const lampLight = new THREE.PointLight(0xffbe63, 3.4, 4.6, 1.7);
+      addHingedLayer(
+        b,
+        createKirigamiSheet(texStreetlamp, 1.12, 2.12, { alphaTest: 0.22 }),
+        -0.46,
+        0.52,
+        0.18,
+        0.02
+      );
+      const lampLight = new THREE.PointLight(0xffbe63, 3.2, 4.6, 1.7);
       lampLight.position.set(-0.44, 1.85, 0.65);
       b.root.add(lampLight);
-      b.flickerLights.push({ light: lampLight, baseIntensity: 3.4, phase: 1.4 });
+      b.flickerLights.push({ light: lampLight, baseIntensity: 3.2, phase: 1.4 });
       addCameoStandee(b, ivan, 0.96, 1.18, 0.24, 0.0);
 
-      // Right page: Parlor Mirror Arch + crimson-amber shimmer + Ivan's Devil
+      // Right page: Parlor Mirror Arch + beeswax candle + Ivan's Devil
       addCameoStandee(b, devil, 0.98, 1.2, 0.18, -0.1);
-      addHingedLayer(b, createBrassLampProp(b, 0.85, 0xff7b42, 2.9), 2.86, 0.12, 0.2);
+      addHingedLayer(b, createBeeswaxCandleProp(b, 0.85, 0xff7b42, 2.8), 2.86, 0.12, 0.2);
       addHingedLayer(b, createKirigamiSheet(texParlorArch, 2.28, 2.28), 2.42, 0.5, 0.26, -0.1);
     }
 
-    // --- ACT IV: ONE Grand Spanning Neoclassical Courthouse Colonnade Arch ---
+    // --- ACT IV: Grand Spanning Neoclassical Courthouse Colonnade Arch + Bespoke Courtroom Backdrop ---
     {
       const b = actBundles.scene4;
       const chars = getCharactersForScene("scene4");
@@ -720,12 +822,12 @@ export default function KirigamiBookCanvas({
       const fetyukovich = chars.find((c) => c.character === "Fetyukovich")!;
       const dmitry = chars.find((c) => c.character === "Dmitry")!;
 
-      // Backlit courtroom gallery screen
+      // Bespoke neoclassical courtroom clerestory & crimson judicial canopy backdrop (ZERO tavern patrons!)
       addHingedLayer(
         b,
-        createKirigamiSheet(texTavernBack, 5.4, 2.15, {
-          emissive: 0x704a1e,
-          emissiveIntensity: 0.36,
+        createKirigamiSheet(texCourtBack, 5.55, 2.25, {
+          emissive: 0x5c3e1b,
+          emissiveIntensity: 0.34,
           alphaTest: 0.2,
         }),
         0,
@@ -734,85 +836,61 @@ export default function KirigamiBookCanvas({
         0
       );
 
-      // Three canonical figures framed cleanly inside the 3 grand colonnade bays
       addCameoStandee(b, katerina, 0.98, 1.2, 0.14, 0.08);
       addCameoStandee(b, fetyukovich, 1.02, 1.24, 0.16, 0.0);
       addCameoStandee(b, dmitry, 0.98, 1.2, 0.18, -0.08);
 
-      // Warm courtroom chandelier glow lights
-      addHingedLayer(b, createBrassLampProp(b, 0.88, 0xffc670, 3.0), -1.12, 0.25, 0.16);
-      addHingedLayer(b, createBrassLampProp(b, 0.88, 0xffc670, 3.0), 1.12, 0.25, 0.16);
+      addHingedLayer(b, createBeeswaxCandleProp(b, 0.88, 0xffc670, 2.8), -1.12, 0.25, 0.16);
+      addHingedLayer(b, createBeeswaxCandleProp(b, 0.88, 0xffc670, 2.8), 1.12, 0.25, 0.16);
 
-      // ONE spanning Neoclassical Courthouse Colonnade Arch across both pages!
       addHingedLayer(b, createKirigamiSheet(texCourtColonnade, 6.75, 2.85), 0, 0.72, 0.24, 0);
     }
 
-    // Mount all Act bundles (only active scene visible initially)
+    const applyFold = (bundle: ActSceneBundle, openAmount: number) => {
+      for (const item of bundle.hinges) {
+        const local = THREE.MathUtils.clamp(
+          (openAmount - item.delay * 0.45) / (1 - item.delay * 0.45),
+          0,
+          1
+        );
+        const eased = 1 - Math.pow(1 - local, 3);
+        item.hinge.rotation.x = THREE.MathUtils.lerp(-Math.PI / 2 + 0.04, 0, eased);
+        item.hinge.scale.y = THREE.MathUtils.lerp(0.05, 1, eased);
+      }
+    };
+
+    // Mount all Act bundles — active initial scene starts ALREADY unfolded on frame 1!
     (Object.keys(actBundles) as SceneId[]).forEach((id) => {
       const b = actBundles[id];
-      b.root.visible = id === sceneRef.current;
+      const isInitial = id === sceneRef.current;
+      b.root.visible = isInitial;
+      applyFold(b, isInitial ? 1 : 0);
       bookGroup.add(b.root);
     });
 
-    // ── Single Disciplined Golden Calligraphic Quote Ribbon ───────────────
-    const ribbonGroup = new THREE.Group();
-    ribbonGroup.visible = false;
-    threeScene.add(ribbonGroup);
-
-    const ribbonGeom = createQuoteRibbonGeometry(2.68, 0.48);
-    disposableGeometries.push(ribbonGeom);
-
-    const initialRibbonTex = trackTex(
-      createQuoteRibbonTexture(
-        getActById("scene1").defaultQuote,
-        getActById("scene1").defaultAttribution
-      )
-    );
-    const ribbonMat = new THREE.MeshBasicMaterial({
-      map: initialRibbonTex,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    disposableMaterials.push(ribbonMat);
-
-    const ribbonMesh = new THREE.Mesh(ribbonGeom, ribbonMat);
-    ribbonGroup.add(ribbonMesh);
-
-    let dynamicRibbonTex: THREE.CanvasTexture | null = null;
-    ribbonRebuildRef.current = (q: RibbonQuoteData | null) => {
-      if (!q) return;
-      const nextTex = createQuoteRibbonTexture(q.quote, q.attribution);
-      if (dynamicRibbonTex) dynamicRibbonTex.dispose();
-      dynamicRibbonTex = nextTex;
-      ribbonMat.map = nextTex;
-      ribbonMat.needsUpdate = true;
-    };
-    if (ribbonQuoteRef.current) {
-      ribbonRebuildRef.current(ribbonQuoteRef.current);
-    }
-
-    // ── Subtle Candlelight Golden Dust Motes ──────────────────────────────
-    const moteCount = 64;
+    // ── Soft Candlelight Bokeh Motes (Gaussian Sprite — Zero Square Pixels!) ──
+    const moteTex = trackTex(createSoftMoteTexture());
+    const moteCount = 46;
     const motePositions = new Float32Array(moteCount * 3);
     const moteSpeeds = new Float32Array(moteCount);
     for (let i = 0; i < moteCount; i++) {
-      motePositions[i * 3] = (Math.random() - 0.5) * 8.4;
-      motePositions[i * 3 + 1] = 0.4 + Math.random() * 3.1;
-      motePositions[i * 3 + 2] = (Math.random() - 0.5) * 4.4;
-      moteSpeeds[i] = 0.14 + Math.random() * 0.22;
+      // Confined to the warm candlelight cone directly above the open book (never over top-left masthead)
+      motePositions[i * 3] = (Math.random() - 0.5) * 7.2;
+      motePositions[i * 3 + 1] = 0.45 + Math.random() * 2.15;
+      motePositions[i * 3 + 2] = (Math.random() - 0.5) * 3.1;
+      moteSpeeds[i] = 0.1 + Math.random() * 0.16;
     }
     const moteGeom = new THREE.BufferGeometry();
     moteGeom.setAttribute("position", new THREE.BufferAttribute(motePositions, 3));
     disposableGeometries.push(moteGeom);
 
     const moteMat = new THREE.PointsMaterial({
+      map: moteTex,
       color: 0xffd78a,
-      size: 0.055,
+      size: 0.13,
       transparent: true,
-      opacity: 0.62,
+      alphaTest: 0.005,
+      opacity: 0.44,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -826,6 +904,11 @@ export default function KirigamiBookCanvas({
     const smoothParallax = new THREE.Vector2(0, 0);
     const raycaster = new THREE.Raycaster();
 
+    const canInteract = () => {
+      const t = turnStateRef.current;
+      return t.phase === "idle" || (t.phase === "unfolding" && t.progress >= 0.55);
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -833,9 +916,8 @@ export default function KirigamiBookCanvas({
       pointerNdc.set(nx, ny);
       targetParallax.set(nx, ny);
 
-      // Raycast against active Act's character standees for direct 3D hover
       const activeBundle = actBundles[turnStateRef.current.currentScene];
-      if (activeBundle && turnStateRef.current.phase === "idle") {
+      if (activeBundle && canInteract()) {
         raycaster.setFromCamera(pointerNdc, camera);
         const meshes = activeBundle.characters.map((c) => c.standee);
         const hits = raycaster.intersectObjects(meshes, false);
@@ -848,7 +930,6 @@ export default function KirigamiBookCanvas({
           renderer.domElement.style.cursor = "pointer";
         } else {
           if (hoveredIdRef.current !== null) {
-            // Only clear if not hovering an HTML nameplate button
             const targetEl = e.target as HTMLElement | null;
             if (!targetEl?.closest("[data-character-plate]")) {
               hoveredIdRef.current = null;
@@ -861,7 +942,7 @@ export default function KirigamiBookCanvas({
     };
 
     const handleClick = (e: MouseEvent) => {
-      if (turnStateRef.current.phase !== "idle") return;
+      if (!canInteract()) return;
       const rect = renderer.domElement.getBoundingClientRect();
       const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -891,45 +972,32 @@ export default function KirigamiBookCanvas({
     };
     window.addEventListener("resize", handleResize);
 
-    // ── Smooth Animation Loop ─────────────────────────────────────────────
-    const clock = new THREE.Clock();
+    // ── Wall-Clock Driven Animation Loop (Zero THREE.Clock, Framerate-Independent) ──
+    const startMs = performance.now();
+    let prevMs = startMs;
     const desiredCamPos = new THREE.Vector3(0, 4.15, 7.65);
-    const desiredLookAt = new THREE.Vector3(0, 1.05, 0.08);
+    const desiredLookAt = new THREE.Vector3(0, 1.04, 0.08);
     const projVec = new THREE.Vector3();
-    let ribbonOpacity = 0;
     let rafId = 0;
 
-    const applyFold = (bundle: ActSceneBundle, openAmount: number) => {
-      for (const item of bundle.hinges) {
-        // Staggered paper-engineering unfold from flat (-PI/2) to upright (0)
-        const local = THREE.MathUtils.clamp(
-          (openAmount - item.delay * 0.45) / (1 - item.delay * 0.45),
-          0,
-          1
-        );
-        // Smooth cubic ease-out with tiny gentle paper settle
-        const eased = 1 - Math.pow(1 - local, 3);
-        item.hinge.rotation.x = THREE.MathUtils.lerp(-Math.PI / 2 + 0.04, 0, eased);
-        item.hinge.scale.y = THREE.MathUtils.lerp(0.05, 1, eased);
-      }
-    };
-
-    const animate = () => {
+    const animate = (nowMs: number) => {
       rafId = window.requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.elapsedTime;
+      const dt = Math.min(0.06, Math.max(0.001, (nowMs - prevMs) / 1000));
+      prevMs = nowMs;
+      const elapsed = (nowMs - startMs) / 1000;
 
-      // 1. Page-turn & kirigami fold/unfold choreography
+      // 1. Wall-clock page-turn & kirigami fold/unfold choreography
       const turn = turnStateRef.current;
       const activeBundle = actBundles[turn.currentScene];
 
       if (turn.phase === "folding") {
-        turn.progress = Math.min(1, turn.progress + dt * 2.5);
+        turn.progress = Math.min(1, (nowMs - turn.phaseStartMs) / FOLD_MS);
         applyFold(activeBundle, 1 - turn.progress);
         if (turn.progress >= 1) {
           activeBundle.root.visible = false;
           turn.phase = "turning";
           turn.progress = 0;
+          turn.phaseStartMs = nowMs;
           turnPagePivot.visible = true;
           turnPageMat.map =
             turn.direction === 1
@@ -945,7 +1013,7 @@ export default function KirigamiBookCanvas({
           }
         }
       } else if (turn.phase === "turning") {
-        turn.progress = Math.min(1, turn.progress + dt * 2.1);
+        turn.progress = Math.min(1, (nowMs - turn.phaseStartMs) / TURN_MS);
         const smooth =
           turn.progress < 0.5
             ? 2 * turn.progress * turn.progress
@@ -954,7 +1022,6 @@ export default function KirigamiBookCanvas({
           turn.direction === 1
             ? smooth * Math.PI
             : (1 - smooth) * Math.PI;
-        // Subtle lift at mid-turn so turning sheet never z-fights flat pages
         turnPagePivot.position.y = 0.22 + Math.sin(smooth * Math.PI) * 0.16;
 
         if (turn.progress >= 1) {
@@ -970,8 +1037,8 @@ export default function KirigamiBookCanvas({
           applyFold(nextBundle, 0);
           turn.phase = "unfolding";
           turn.progress = 0;
+          turn.phaseStartMs = nowMs;
 
-          // Adjust subtle ambient warmth for Act mood (snowy blue-amber in Act III, starlit in Act II)
           const actMeta = getActById(turn.currentScene);
           backGlowLight.color.setHex(actMeta.candleColor);
           hemiLight.groundColor.setHex(actMeta.ambientTint);
@@ -980,8 +1047,11 @@ export default function KirigamiBookCanvas({
           );
         }
       } else if (turn.phase === "unfolding") {
-        turn.progress = Math.min(1, turn.progress + dt * 1.65);
+        turn.progress = Math.min(1, (nowMs - turn.phaseStartMs) / UNFOLD_MS);
         applyFold(actBundles[turn.currentScene], turn.progress);
+        if (turn.progress >= 0.55) {
+          setIsTurning(false);
+        }
         if (turn.progress >= 1) {
           turn.phase = "idle";
           setIsTurning(false);
@@ -994,23 +1064,22 @@ export default function KirigamiBookCanvas({
       const isWide = container.clientWidth >= 1024;
 
       if (activeChar && activeChar.scene === turn.currentScene) {
-        // Frame the active open-air arch & quote ribbon cleanly in the left 58% below the top title
         if (isWide) {
           desiredCamPos.set(
-            activeChar.cameraPos[0] + 0.42 + smoothParallax.x * 0.12,
-            activeChar.cameraPos[1] + 0.22 + smoothParallax.y * 0.08,
-            activeChar.cameraPos[2] + 0.85
+            activeChar.cameraPos[0] + 0.42 + smoothParallax.x * 0.1,
+            activeChar.cameraPos[1] + 0.18 + smoothParallax.y * 0.06,
+            activeChar.cameraPos[2] + 0.9
           );
           desiredLookAt.set(
-            activeChar.cameraTarget[0] + 0.38,
-            activeChar.cameraTarget[1] + 0.18,
+            activeChar.cameraTarget[0] + 0.36,
+            activeChar.cameraTarget[1] + 0.14,
             activeChar.cameraTarget[2]
           );
         } else {
           desiredCamPos.set(
-            activeChar.worldPos[0] + smoothParallax.x * 0.1,
+            activeChar.worldPos[0] + smoothParallax.x * 0.08,
             activeChar.cameraPos[1] + 0.15,
-            activeChar.cameraPos[2] + 0.4
+            activeChar.cameraPos[2] + 0.45
           );
           desiredLookAt.set(
             activeChar.worldPos[0],
@@ -1019,28 +1088,35 @@ export default function KirigamiBookCanvas({
           );
         }
       } else {
-        // Overview 3/4 framing matching reference composition
-        const aspectBoost = camera.aspect < 1.35 ? 1.1 : 0;
+        const aspectBoost = camera.aspect < 1.35 ? 1.15 : 0;
         desiredCamPos.set(
-          smoothParallax.x * 0.28,
-          4.18 + smoothParallax.y * 0.12 + aspectBoost * 0.35,
-          7.62 + aspectBoost
+          smoothParallax.x * 0.25,
+          4.16 + smoothParallax.y * 0.1 + aspectBoost * 0.35,
+          7.65 + aspectBoost
         );
         desiredLookAt.set(0, 1.04, 0.08);
       }
 
-      const camLerp = Math.min(1, dt * 3.6);
+      const camLerp = Math.min(1, dt * 4.0);
       camera.position.lerp(desiredCamPos, camLerp);
       currentLookAt.lerp(desiredLookAt, camLerp);
       camera.lookAt(currentLookAt);
 
-      // 3. Candlelight flicker & hover/active highlight glow
+      // 3. Organic beeswax candle flame flicker & hover/active glow
       const liveBundle = actBundles[turn.currentScene];
       for (const fl of liveBundle.flickerLights) {
-        fl.light.intensity =
-          fl.baseIntensity +
-          Math.sin(elapsed * 5.2 + fl.phase) * 0.24 +
-          Math.sin(elapsed * 11.7 + fl.phase * 1.7) * 0.12;
+        const wave =
+          Math.sin(elapsed * 5.4 + fl.phase) * 0.22 +
+          Math.sin(elapsed * 11.9 + fl.phase * 1.7) * 0.1;
+        fl.light.intensity = fl.baseIntensity + wave;
+        if (fl.flame && fl.baseFlameScale) {
+          const s = fl.baseFlameScale;
+          fl.flame.scale.set(
+            0.14 * s * (1 + wave * 0.12),
+            0.24 * s * (1 + wave * 0.22),
+            1
+          );
+        }
       }
 
       let highlightedChar: CharacterNode | null = null;
@@ -1050,13 +1126,13 @@ export default function KirigamiBookCanvas({
         if (isHovered || isActive) {
           highlightedChar = c;
         }
-        const targetEmissive = isActive ? 0.56 : isHovered ? 0.46 : 0.2;
+        const targetEmissive = isActive ? 0.48 : isHovered ? 0.4 : 0.16;
         c.material.emissiveIntensity = THREE.MathUtils.lerp(
           c.material.emissiveIntensity,
           targetEmissive,
           Math.min(1, dt * 8)
         );
-        const targetLift = isActive || isHovered ? 0.07 : 0;
+        const targetLift = isActive || isHovered ? 0.06 : 0;
         c.hinge.position.y = THREE.MathUtils.lerp(
           c.hinge.position.y,
           c.baseY + targetLift,
@@ -1064,7 +1140,7 @@ export default function KirigamiBookCanvas({
         );
       }
 
-      if (highlightedChar && turn.phase === "idle") {
+      if (highlightedChar && canInteract()) {
         focusSpot.position.lerp(
           new THREE.Vector3(
             highlightedChar.encounter.worldPos[0],
@@ -1075,7 +1151,7 @@ export default function KirigamiBookCanvas({
         );
         focusSpot.intensity = THREE.MathUtils.lerp(
           focusSpot.intensity,
-          3.4,
+          3.2,
           Math.min(1, dt * 6)
         );
       } else {
@@ -1086,55 +1162,33 @@ export default function KirigamiBookCanvas({
         );
       }
 
-      // 4. Single disciplined glowing golden quote arc ONLY while conversing
-      const showRibbon =
-        !!activeChar &&
-        activeChar.scene === turn.currentScene &&
-        turn.phase === "idle";
-      ribbonOpacity = THREE.MathUtils.lerp(
-        ribbonOpacity,
-        showRibbon ? 0.92 : 0,
-        Math.min(1, dt * 4)
-      );
-      ribbonMat.opacity = ribbonOpacity;
-      ribbonGroup.visible = ribbonOpacity > 0.02;
-
-      if (activeChar && ribbonGroup.visible) {
-        // Position quote ribbon neatly above the arch while staying clear of the top-left masthead
-        const clampedX = THREE.MathUtils.clamp(activeChar.ribbonPos[0] + 0.25, -1.55, 2.05);
-        const clampedY = THREE.MathUtils.clamp(
-          activeChar.ribbonPos[1] - 0.36 + Math.sin(elapsed * 1.1) * 0.03,
-          2.38,
-          2.76
-        );
-        const clampedZ = THREE.MathUtils.clamp(activeChar.ribbonPos[2], -0.45, 0.45);
-        ribbonGroup.position.lerp(
-          new THREE.Vector3(clampedX, clampedY, clampedZ),
-          Math.min(1, dt * 5)
-        );
-      }
-
-      // 5. Gentle floating candlelight dust motes
+      // 4. Gentle floating candlelight bokeh dust motes
       const mPos = moteGeom.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < moteCount; i++) {
         let my = mPos.getY(i) + moteSpeeds[i] * dt;
-        if (my > 3.6) my = 0.35;
-        const mx = mPos.getX(i) + Math.sin(elapsed * 0.5 + i) * 0.002;
+        if (my > 2.75) my = 0.42;
+        const mx = mPos.getX(i) + Math.sin(elapsed * 0.45 + i) * 0.0018;
         mPos.setXY(i, mx, my);
       }
       mPos.needsUpdate = true;
 
-      // 6. Render WebGL frame
+      // 5. Render WebGL frame
       renderer.render(threeScene, camera);
 
-      // 7. Project crisp HTML character nameplates at 60fps via direct DOM refs
+      // 6. Project engraved museum bookplate nameplates at 60fps via direct DOM refs
       const width = container.clientWidth;
       const height = container.clientHeight;
+      const platesAllowed = canInteract();
+      const rightSafeEdge = activeChar && isWide ? width - 442 : width - 64;
+
       for (const c of liveBundle.characters) {
         const el = labelRefs.current[c.encounter.id];
         if (!el) continue;
 
-        if (turn.phase !== "idle" || (activeChar && activeChar.id !== c.encounter.id)) {
+        // While conversing: hide the ACTIVE character's redundant floating nameplate,
+        // while keeping OTHER characters in this Act clickable directly on the stage!
+        const isCurrentActive = activeChar?.id === c.encounter.id;
+        if (!platesAllowed || isCurrentActive) {
           el.style.opacity = "0";
           el.style.pointerEvents = "none";
           continue;
@@ -1147,17 +1201,20 @@ export default function KirigamiBookCanvas({
         );
         projVec.project(camera);
 
-        const sx = (projVec.x * 0.5 + 0.5) * width;
-        const sy = (-projVec.y * 0.5 + 0.5) * height;
+        const rawX = (projVec.x * 0.5 + 0.5) * width;
+        const rawY = (-projVec.y * 0.5 + 0.5) * height;
         const isOnScreen =
           projVec.z < 1 &&
-          sx > 56 &&
-          sx < width - (activeChar && isWide ? 430 : 56) &&
-          sy > 84 &&
-          sy < height - 96;
+          rawX > 52 &&
+          rawX < rightSafeEdge &&
+          rawY > 92 &&
+          rawY < height - 86;
 
-        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
-        el.style.opacity = isOnScreen ? "1" : "0";
+        const clampedX = THREE.MathUtils.clamp(rawX, 76, Math.max(84, rightSafeEdge));
+        const clampedY = THREE.MathUtils.clamp(rawY, 96, height - 88);
+
+        el.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%)`;
+        el.style.opacity = isOnScreen ? (activeChar ? "0.84" : "1") : "0";
         el.style.pointerEvents = isOnScreen ? "auto" : "none";
       }
     };
@@ -1169,8 +1226,6 @@ export default function KirigamiBookCanvas({
       window.removeEventListener("resize", handleResize);
       renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("click", handleClick);
-      ribbonRebuildRef.current = null;
-      if (dynamicRibbonTex) dynamicRibbonTex.dispose();
       disposableTextures.forEach((t) => t.dispose());
       disposableGeometries.forEach((g) => g.dispose());
       disposableMaterials.forEach((m) => m.dispose());
@@ -1188,20 +1243,19 @@ export default function KirigamiBookCanvas({
       {/* Full-viewport 3D Kirigami Open Book Stage */}
       <div ref={mountRef} className="h-full w-full" />
 
-      {/* Warm subtle cinematic vignette framing edges without muddying the book */}
+      {/* Warm subtle candlelight vignette framing edges without muddying the book */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-10"
         style={{
           background:
-            "radial-gradient(ellipse at 50% 52%, transparent 56%, rgba(12, 7, 4, 0.56) 100%)",
+            "radial-gradient(ellipse at 50% 52%, transparent 56%, rgba(14, 8, 4, 0.52) 100%)",
         }}
       />
 
-      {/* Crisp Projected Character Nameplates directly over each figure on the open book */}
+      {/* Engraved Museum Gallery Bookplates anchored at the foot of each cameo */}
       <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
         {visibleCharacters.map((char) => {
-          const isSelected = activeCharacter?.id === char.id;
           const isHovered = hoveredId === char.id;
           return (
             <button
@@ -1221,34 +1275,29 @@ export default function KirigamiBookCanvas({
               }}
               onClick={() => onSelectCharacter(char)}
               disabled={isTurning}
-              className={`group absolute left-0 top-0 flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-left transition-[opacity,background-color,border-color,box-shadow] duration-200 cursor-pointer ${
-                isSelected
-                  ? "border-[#f3cb77] bg-[#24160c]/95 text-[#fff4d6] shadow-[0_0_24px_rgba(243,195,94,0.52)]"
-                  : isHovered
-                  ? "border-[#e7bc66] bg-[#1e120a]/95 text-[#fff1cc] shadow-[0_0_20px_rgba(232,179,78,0.45)]"
-                  : "border-[#c79a4b]/60 bg-[#170f09]/85 text-[#f4e2bc] shadow-[0_4px_16px_rgba(0,0,0,0.65)] backdrop-blur-sm hover:border-[#ebd69d]"
+              className={`bookbinder-plaque group absolute left-0 top-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-left transition-[opacity,background-color,border-color,box-shadow] duration-200 cursor-pointer ${
+                isHovered
+                  ? "border-[#e5ba64] bg-[#24150b] text-[#fff2d2] shadow-[0_6px_22px_rgba(0,0,0,0.72),0_0_16px_rgba(229,186,100,0.34)]"
+                  : "border-[#b98c44]/80 bg-[#1a1009]/95 text-[#f2dfba] shadow-[0_5px_16px_rgba(0,0,0,0.68)] hover:border-[#e5ba64]"
               }`}
               style={{ opacity: 0, willChange: "transform, opacity" }}
             >
               <span
-                className={`h-2 w-2 shrink-0 rounded-full transition-transform duration-200 ${
-                  isSelected || isHovered
-                    ? "scale-125 bg-[#ffd980] shadow-[0_0_8px_#ffd980]"
-                    : "animate-pulse bg-[#e6ae4e]"
-                }`}
-              />
-              <span className="font-serif text-[13.5px] font-medium tracking-[0.01em] whitespace-nowrap">
-                {char.pageLabel}
-              </span>
-              <span
-                className={`text-[11px] font-sans uppercase tracking-[0.08em] text-[#f3ca74] transition-all duration-200 ${
-                  isHovered || isSelected
-                    ? "ml-0.5 max-w-[70px] opacity-100"
-                    : "max-w-0 overflow-hidden opacity-0"
+                aria-hidden="true"
+                className={`text-[10px] leading-none transition-colors duration-200 ${
+                  isHovered ? "text-[#f8d784]" : "text-[#c89a4d]"
                 }`}
               >
-                Speak →
+                ✦
               </span>
+              <span className="font-display text-[14px] font-semibold tracking-[0.04em] whitespace-nowrap">
+                {char.pageLabel}
+              </span>
+              {char.roleHint && (
+                <span className="border-l border-[#c89a4d]/35 pl-1.5 font-serif text-[12px] italic text-[#d8ba84] whitespace-nowrap">
+                  {char.roleHint}
+                </span>
+              )}
             </button>
           );
         })}

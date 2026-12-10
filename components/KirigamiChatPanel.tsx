@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useChat } from "ai/react";
-import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown } from "lucide-react";
 import characterPrompts from "@/public/characterPrompts.json";
 import type { CharacterPromptData } from "@/app/api/chat/prompts";
 import type { CharacterEncounter } from "@/lib/storyData";
@@ -12,11 +12,14 @@ import type { RibbonQuoteData } from "@/components/KirigamiBookCanvas";
 
 interface KirigamiChatPanelProps {
   encounter: CharacterEncounter;
+  actCharacters: CharacterEncounter[];
+  onSelectCharacter: (encounter: CharacterEncounter) => void;
   onClose: () => void;
   onRibbonQuote: (quote: RibbonQuoteData | null) => void;
 }
 
 const promptsData = characterPrompts as CharacterPromptData;
+const ROMAN_SLIPS = ["I.", "II.", "III.", "IV."];
 
 function GoldCornerFlourish({ className }: { className?: string }) {
   return (
@@ -28,34 +31,56 @@ function GoldCornerFlourish({ className }: { className?: string }) {
     >
       <path
         d="M3 39V11C3 6.58 6.58 3 11 3H39"
-        stroke="#d8ab5b"
-        strokeWidth="1.4"
+        stroke="#c99b4a"
+        strokeWidth="1.3"
       />
       <path
         d="M9 35V14C9 11.24 11.24 9 14 9H35"
-        stroke="#d8ab5b"
-        strokeOpacity="0.45"
+        stroke="#c99b4a"
+        strokeOpacity="0.42"
         strokeWidth="1"
       />
-      <circle cx="9" cy="9" r="2.2" fill="#f3cd7a" />
+      <circle cx="9" cy="9" r="2" fill="#e6be6c" />
       <path
         d="M15 3C18 8 22 9 27 9"
-        stroke="#e8c070"
-        strokeOpacity="0.65"
+        stroke="#ddb361"
+        strokeOpacity="0.6"
         strokeWidth="1"
       />
       <path
         d="M3 15C8 18 9 22 9 27"
-        stroke="#e8c070"
-        strokeOpacity="0.65"
+        stroke="#ddb361"
+        strokeOpacity="0.6"
         strokeWidth="1"
       />
     </svg>
   );
 }
 
+function BrassNibIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className="h-[18px] w-[18px]"
+    >
+      <path
+        d="M20 4L10.5 13.5M20 4C15.8 5.2 12.2 6.8 9.2 9.8C7 12 6.2 14.4 5.5 18.5C9.6 17.8 12 17 14.2 14.8C17.2 11.8 18.8 8.2 20 4Z"
+        stroke="#f7dfa4"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="10.2" cy="13.8" r="1.15" fill="#f7dfa4" />
+    </svg>
+  );
+}
+
 export default function KirigamiChatPanel({
   encounter,
+  actCharacters,
+  onSelectCharacter,
   onClose,
   onRibbonQuote,
 }: KirigamiChatPanelProps) {
@@ -65,6 +90,7 @@ export default function KirigamiChatPanel({
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const pendingUserPromptRef = useRef<string | null>(null);
 
   const scenePrompt =
     promptsData[encounter.scene]?.[encounter.character]?.user ?? "";
@@ -85,25 +111,43 @@ export default function KirigamiChatPanel({
       scene: encounter.scene,
       character: encounter.character,
     },
+    onFinish: () => {
+      pendingUserPromptRef.current = null;
+    },
     onError: () => {
-      // Graceful literary fallback when /api/chat returns 500 locally without AI Gateway env vars
+      // Preserve both the user's submitted question AND the literary reply when offline
       setLocalFallbackActive(true);
+      const pendingQuestion = pendingUserPromptRef.current;
+      pendingUserPromptRef.current = null;
+
       setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        if (last && last.role === "assistant") return prev;
-        return [
-          ...prev,
-          {
-            id: `local-${Date.now()}`,
+        const next = [...prev];
+        const hasPendingUser =
+          pendingQuestion &&
+          !next.some(
+            (m) => m.role === "user" && m.content.trim() === pendingQuestion.trim()
+          );
+        if (hasPendingUser && pendingQuestion) {
+          next.push({
+            id: `local-user-${Date.now()}`,
+            role: "user",
+            content: pendingQuestion,
+          });
+        }
+        const last = next[next.length - 1];
+        if (!last || last.role !== "assistant") {
+          next.push({
+            id: `local-reply-${Date.now() + 1}`,
             role: "assistant",
             content: encounter.fallbackReply,
-          },
-        ];
+          });
+        }
+        return next;
       });
     },
   });
 
-  // Fetch authentic Dostoevsky passages for this encounter (and update the single 3D quote arc)
+  // Fetch authentic Dostoevsky passages for this encounter (updates top calligraphic epigraph)
   const latestUserText =
     [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
 
@@ -160,6 +204,7 @@ export default function KirigamiChatPanel({
   const handleStarterClick = (question: string) => {
     if (isLoading) return;
     setLocalFallbackActive(false);
+    pendingUserPromptRef.current = question;
     void append({
       role: "user",
       content: question,
@@ -167,7 +212,13 @@ export default function KirigamiChatPanel({
   };
 
   const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const trimmed = input.trim();
+    if (!trimmed) {
+      e.preventDefault();
+      return;
+    }
     setLocalFallbackActive(false);
+    pendingUserPromptRef.current = trimmed;
     handleSubmit(e);
   };
 
@@ -177,27 +228,27 @@ export default function KirigamiChatPanel({
   return (
     <aside
       aria-label={`Conversation with ${encounter.displayName}`}
-      className="fixed inset-y-3 right-3 z-30 flex w-[calc(100%-1.5rem)] max-w-[404px] flex-col overflow-hidden rounded-sm border border-[#c99d4e]/75 bg-[#150e0a]/95 text-[#f3e4c6] shadow-[0_18px_60px_rgba(0,0,0,0.82)] backdrop-blur-md"
+      className="folio-panel-surface fixed inset-y-3 right-3 z-30 flex w-[calc(100%-1.5rem)] max-w-[404px] flex-col overflow-hidden rounded-[2px] border border-[#b98c44]/80 text-[#f3e4c6] shadow-[0_18px_60px_rgba(0,0,0,0.85)]"
     >
-      {/* Subtle inner gilt frame + corner flourishes matching reference image */}
+      {/* Double gilt bookbinder frame & corner flourishes */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-[6px] rounded-[2px] border border-[#c99d4e]/30"
+        className="pointer-events-none absolute inset-[6px] rounded-[1px] border border-[#c99d4e]/30"
       />
-      <GoldCornerFlourish className="pointer-events-none absolute left-2 top-2 h-8 w-8 opacity-85" />
-      <GoldCornerFlourish className="pointer-events-none absolute right-2 top-2 h-8 w-8 rotate-90 opacity-85" />
-      <GoldCornerFlourish className="pointer-events-none absolute bottom-2 left-2 h-8 w-8 -rotate-90 opacity-85" />
-      <GoldCornerFlourish className="pointer-events-none absolute bottom-2 right-2 h-8 w-8 rotate-180 opacity-85" />
+      <GoldCornerFlourish className="pointer-events-none absolute left-2 top-2 h-7 w-7 opacity-80" />
+      <GoldCornerFlourish className="pointer-events-none absolute right-2 top-2 h-7 w-7 rotate-90 opacity-80" />
+      <GoldCornerFlourish className="pointer-events-none absolute bottom-2 left-2 h-7 w-7 -rotate-90 opacity-80" />
+      <GoldCornerFlourish className="pointer-events-none absolute bottom-2 right-2 h-7 w-7 rotate-180 opacity-80" />
 
       {/* Top Navigation Row */}
-      <div className="relative z-10 flex items-center justify-between border-b border-[#c99d4e]/25 px-5 pt-4 pb-3">
+      <div className="relative z-10 flex items-center justify-between border-b border-[#c99d4e]/25 px-5 pt-4 pb-2.5">
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-1.5 text-xs font-medium tracking-[0.06em] uppercase text-[#e6c47c] transition-colors hover:text-[#fff1c9] cursor-pointer"
+          className="inline-flex items-center gap-1.5 font-display text-[12.5px] font-semibold uppercase tracking-[0.12em] text-[#e2be76] transition-colors hover:text-[#fff1c9] cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to book
+          Back to folio
         </button>
 
         {messages.length > 0 && (
@@ -206,111 +257,166 @@ export default function KirigamiChatPanel({
             onClick={() => {
               setMessages([]);
               setLocalFallbackActive(false);
+              pendingUserPromptRef.current = null;
             }}
-            title="Clear conversation"
-            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#c7a978]/80 transition-colors hover:bg-[#2a1b12] hover:text-[#f5ddb0] cursor-pointer"
+            className="border-b border-transparent font-display text-[11.5px] uppercase tracking-[0.12em] text-[#c7a978]/85 transition-colors hover:border-[#dfb564]/60 hover:text-[#f8e2b2] cursor-pointer"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>Clear</span>
+            Clear
           </button>
         )}
       </div>
 
-      {/* Character Cameo Header */}
-      <div className="relative z-10 flex items-center gap-4 px-6 pt-5 pb-4">
-        <div className="relative h-[68px] w-[68px] shrink-0 overflow-hidden rounded-full border-2 border-[#e3b965] bg-[#26170e] shadow-[0_0_20px_rgba(227,185,101,0.3)]">
+      {/* Compact "In this Act" 1-Click Character Switcher Strip */}
+      <nav
+        aria-label="Characters in this Act"
+        className="relative z-10 flex items-center justify-between gap-1 border-b border-[#c99d4e]/20 bg-[#120b07]/65 px-5 py-1.5"
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {actCharacters.map((char) => {
+            const isCurrent = char.id === encounter.id;
+            return (
+              <button
+                key={char.id}
+                type="button"
+                onClick={() => {
+                  if (!isCurrent) onSelectCharacter(char);
+                }}
+                className={`relative py-0.5 font-display text-[13px] tracking-[0.04em] transition-colors cursor-pointer ${
+                  isCurrent
+                    ? "font-semibold text-[#fbe4b2]"
+                    : "text-[#bfa272]/80 hover:text-[#f3dbb0]"
+                }`}
+              >
+                {char.tabLabel}
+                {isCurrent && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 -bottom-[2px] h-[2px] bg-gradient-to-r from-[#94261e] via-[#dfa950] to-[#94261e]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Hand-Tinted Cameo Header */}
+      <div className="relative z-10 flex items-center gap-4 px-6 pt-4 pb-3.5">
+        <div className="relative h-[70px] w-[62px] shrink-0 overflow-hidden rounded-[50%] border-2 border-[#d4a54f] bg-[#2a190e] shadow-[0_4px_18px_rgba(0,0,0,0.6),0_0_0_2px_rgba(24,14,8,0.9),0_0_0_3px_rgba(201,155,74,0.45)]">
           <Image
             src={encounter.avatar}
             alt={encounter.displayName}
             width={68}
-            height={68}
-            className="h-full w-full object-cover sepia-[0.38] contrast-[1.05] brightness-[0.95]"
+            height={76}
+            className="h-full w-full object-cover grayscale-[0.65] sepia-[0.55] contrast-[1.08] brightness-[0.94]"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-[#fff1c7]/35"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(ellipse at 50% 45%, transparent 48%, rgba(44, 24, 11, 0.72) 100%)",
+            }}
           />
         </div>
 
-        <div className="min-w-0">
-          <h2 className="font-display text-[26px] leading-[1.08] font-semibold tracking-[0.01em] text-[#fae6bd]">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-[25px] leading-[1.06] font-semibold tracking-[0.02em] text-[#f9e5bc]">
             {encounter.displayName}
           </h2>
-          <p className="mt-1 text-xs tracking-[0.04em] text-[#d5b274]">
-            {encounter.location}
+          {/* Letterpress italic rubric flanked by fine hairlines (replaces SaaS pill badge) */}
+          <p className="mt-1.5 border-y border-[#c99d4e]/25 py-0.5 font-serif text-[13px] italic text-[#d8b77d]">
+            {encounter.location} · {encounter.roleBadge}
           </p>
-          <span className="mt-1.5 inline-block rounded-full border border-[#c99d4e]/45 bg-[#25180f] px-2.5 py-0.5 text-[10.5px] font-medium tracking-[0.05em] uppercase text-[#efd08e]">
-            {encounter.roleBadge}
-          </span>
         </div>
       </div>
 
       {/* Canonical Scene Setup */}
-      <div className="relative z-10 mx-6 mb-3 border-y border-[#c99d4e]/25 py-3">
-        <p className="font-serif text-[15px] leading-[1.52] italic text-[#ead6b2]/92">
+      <div className="relative z-10 mx-6 mb-2.5 border-b border-[#c99d4e]/25 pb-3">
+        <p className="font-serif text-[14.5px] leading-[1.52] italic text-[#ead6b2]/90">
           {scenePrompt}
         </p>
       </div>
 
-      {/* Scrollable Dialogue & Starters */}
+      {/* Scrollable Literary Transcript & Editorial Prompt Slips */}
       <div
         ref={scrollRef}
-        className="kirigami-scroll relative z-10 flex-1 space-y-3 overflow-y-auto px-6 py-2"
+        className="kirigami-scroll relative z-10 flex-1 space-y-4 overflow-y-auto px-6 py-2"
       >
         {messages.length === 0 ? (
-          <div className="space-y-2.5 pt-1">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#bfa06a]">
-              Begin the dialogue
-            </p>
-            {encounter.starterQuestions.map((question, idx) => (
-              <button
-                key={question}
-                type="button"
-                onClick={() => handleStarterClick(question)}
-                className={`group flex w-full items-center justify-between gap-3 rounded-sm border px-3.5 py-2.5 text-left font-serif text-[15px] leading-snug transition-all cursor-pointer ${
-                  idx === 0
-                    ? "border-[#e6ba63]/80 bg-[#2b1b0f]/90 text-[#fff1cf] shadow-[0_0_16px_rgba(230,186,99,0.2)] hover:border-[#f8d78e] hover:bg-[#352214]"
-                    : "border-[#c99d4e]/35 bg-[#1c120c]/75 text-[#ead6b3] hover:border-[#e3b864]/75 hover:bg-[#271910]"
-                }`}
-              >
-                <span>{question}</span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#dfb361] transition-transform group-hover:translate-x-0.5" />
-              </button>
-            ))}
+          <div className="space-y-2.5 pt-0.5">
+            <div className="flex items-center justify-center gap-2.5 py-0.5 text-[#c7a160]">
+              <span className="h-px flex-1 bg-[#c99d4e]/30" />
+              <span className="font-display text-[12px] uppercase tracking-[0.18em]">
+                ❧ Dialogue Cues ❧
+              </span>
+              <span className="h-px flex-1 bg-[#c99d4e]/30" />
+            </div>
+
+            <div className="divide-y divide-[#c99d4e]/20 border-y border-[#c99d4e]/25">
+              {encounter.starterQuestions.map((question, idx) => (
+                <button
+                  key={question}
+                  type="button"
+                  onClick={() => handleStarterClick(question)}
+                  className="group flex w-full items-baseline gap-3 px-1.5 py-2.5 text-left font-serif text-[15px] leading-snug text-[#ead6b3] transition-colors hover:bg-[#24160d]/70 hover:text-[#fff3d2] cursor-pointer"
+                >
+                  <span className="w-5 shrink-0 font-display text-[13px] font-semibold text-[#c9994a] transition-colors group-hover:text-[#f2ca78]">
+                    {ROMAN_SLIPS[idx] ?? `${idx + 1}.`}
+                  </span>
+                  <span className="border-b border-transparent pb-0.5 transition-colors group-hover:border-[#9e2c23]/75">
+                    {question}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
-          messages.map((message) => {
-            const isAssistant = message.role === "assistant";
-            return (
-              <div
-                key={message.id}
-                className={`flex ${isAssistant ? "justify-start" : "justify-end"}`}
-              >
-                <div
-                  className={`max-w-[90%] rounded-sm border px-3.5 py-2.5 text-[15px] leading-[1.55] whitespace-pre-line ${
+          <div className="space-y-4">
+            {messages.map((message) => {
+              const isAssistant = message.role === "assistant";
+              return (
+                <article
+                  key={message.id}
+                  className={`border-l-2 pl-3.5 ${
                     isAssistant
-                      ? "border-[#c99d4e]/30 bg-[#1e130c]/90 font-serif text-[#f3e3c3]"
-                      : "border-[#e5ba66]/55 bg-[#2f1e11]/95 font-serif text-[#fff2d4]"
+                      ? "border-[#c9994a]/75"
+                      : "border-[#8f2921]/85"
                   }`}
                 >
-                  {message.content}
-                </div>
-              </div>
-            );
-          })
+                  <p
+                    className={`font-display text-[11px] font-semibold uppercase tracking-[0.16em] ${
+                      isAssistant ? "text-[#dfc07f]" : "text-[#c99c72]"
+                    }`}
+                  >
+                    {isAssistant ? encounter.displayName : encounter.speakerRole}
+                  </p>
+                  <p
+                    className={`mt-1 font-serif text-[15.5px] leading-[1.58] whitespace-pre-line ${
+                      isAssistant
+                        ? "text-[#f4e4c4]"
+                        : "italic text-[#e9d5b0]/90"
+                    }`}
+                  >
+                    {message.content}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
         )}
 
         {waitingForFirstToken && (
-          <div className="flex justify-start">
-            <div className="rounded-sm border border-[#c99d4e]/25 bg-[#1e130c]/80 px-3.5 py-2 font-serif text-sm italic text-[#d8b679]">
+          <div className="border-l-2 border-[#c9994a]/45 pl-3.5">
+            <p className="font-serif text-[14.5px] italic text-[#d8b679]">
               Listening by candlelight…
-            </div>
+            </p>
           </div>
         )}
 
         {localFallbackActive && (
-          <p className="pt-1 text-[11px] italic text-[#b9965d]/80">
-            Showing offline literary preview (configure AI Gateway credentials for live replies).
+          <p className="border-t border-[#c99d4e]/20 pt-2 font-serif text-[12px] italic text-[#bda06f]/80">
+            Offline folio edition — live dialogue requires server connection.
           </p>
         )}
       </div>
@@ -320,10 +426,10 @@ export default function KirigamiChatPanel({
         <button
           type="button"
           onClick={() => setEchoesOpen((prev) => !prev)}
-          className="flex w-full items-center justify-between text-xs tracking-[0.04em] text-[#d9b674] transition-colors hover:text-[#fce2a8] cursor-pointer"
+          className="flex w-full items-center justify-between font-display text-[12.5px] uppercase tracking-[0.1em] text-[#d6b372] transition-colors hover:text-[#fce2a8] cursor-pointer"
         >
           <span className="inline-flex items-center gap-1.5">
-            <BookOpen className="h-3.5 w-3.5 text-[#d9aa54]" />
+            <BookOpen className="h-3.5 w-3.5 text-[#cfa04d]" />
             Echoes from the Page
           </span>
           <ChevronDown
@@ -338,12 +444,12 @@ export default function KirigamiChatPanel({
             {passages.map((hit) => (
               <div
                 key={hit.id}
-                className="rounded-sm border border-[#c99d4e]/20 bg-[#1b110b]/90 px-3 py-2"
+                className="border-l border-[#c99d4e]/45 bg-[#1b110b]/85 px-3 py-1.5"
               >
-                <p className="text-[10.5px] uppercase tracking-[0.08em] text-[#c79d54]">
+                <p className="font-display text-[11px] uppercase tracking-[0.1em] text-[#c79d54]">
                   {hit.book} · {hit.chapter}
                 </p>
-                <p className="mt-1 font-serif text-[13px] leading-relaxed italic text-[#e5d1ac]/90">
+                <p className="mt-0.5 font-serif text-[13.5px] leading-relaxed italic text-[#e5d1ac]/90">
                   “{hit.excerpt}”
                 </p>
               </div>
@@ -352,10 +458,10 @@ export default function KirigamiChatPanel({
         )}
       </div>
 
-      {/* Simple Input Bar */}
+      {/* Ruled Letterpress Input Bar + Crimson Wax-Seal Brass Nib Send Button */}
       <form
         onSubmit={handleFormSubmit}
-        className="relative z-10 flex items-center gap-2 px-6 pt-2.5 pb-5"
+        className="relative z-10 flex items-center gap-2.5 px-6 pt-2.5 pb-5"
       >
         <input
           ref={inputRef}
@@ -364,15 +470,15 @@ export default function KirigamiChatPanel({
           onChange={handleInputChange}
           placeholder={`Speak to ${encounter.displayName}…`}
           disabled={isLoading}
-          className="h-10 flex-1 rounded-sm border border-[#c99d4e]/45 bg-[#1c120b] px-3.5 font-serif text-[15px] text-[#f8ead0] placeholder:text-[#a68655]/75 focus:border-[#ecc16b] focus:outline-none disabled:opacity-60"
+          className="h-10 flex-1 rounded-[2px] border border-[#b98c44]/45 bg-[#1a110a] px-3.5 font-serif text-[15.5px] text-[#f8ead0] placeholder:italic placeholder:text-[#a68655]/75 focus:border-[#e3b760] focus:outline-none disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={isLoading || !input.trim()}
           aria-label="Send message"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-[#e3b760]/80 bg-[#322010] text-[#fce09f] transition-colors hover:bg-[#432b16] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+          className="wax-seal-btn inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[2px] border border-[#d8a956]/85 text-[#fce09f] transition-all disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
         >
-          <Send className="h-4 w-4" />
+          <BrassNibIcon />
         </button>
       </form>
     </aside>
