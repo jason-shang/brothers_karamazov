@@ -41,7 +41,7 @@ export default function Home() {
     setActiveCharacter(encounter);
     setRibbonQuote({
       quote: encounter.fallbackQuote,
-      attribution: `— ${encounter.displayName}`,
+      attribution: `— ${encounter.fallbackAttribution}`,
     });
   }, []);
 

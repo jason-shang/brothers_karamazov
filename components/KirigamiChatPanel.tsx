@@ -168,22 +168,29 @@ export default function KirigamiChatPanel({
         if (!data?.passages?.length) {
           onRibbonQuote({
             quote: encounter.fallbackQuote,
-            attribution: `— ${encounter.displayName}`,
+            attribution: `— ${encounter.fallbackAttribution}`,
           });
           return;
         }
         setPassages(data.passages);
-        const lead = data.passages[0];
-        onRibbonQuote({
-          quote: lead.ribbonQuote,
-          attribution: `— ${lead.book}`,
-        });
+        if (latestUserText) {
+          const lead = data.passages[0];
+          onRibbonQuote({
+            quote: lead.ribbonQuote,
+            attribution: `— ${lead.book} · ${lead.chapter}`,
+          });
+        } else {
+          onRibbonQuote({
+            quote: encounter.fallbackQuote,
+            attribution: `— ${encounter.fallbackAttribution}`,
+          });
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
           onRibbonQuote({
             quote: encounter.fallbackQuote,
-            attribution: `— ${encounter.displayName}`,
+            attribution: `— ${encounter.fallbackAttribution}`,
           });
         }
       });

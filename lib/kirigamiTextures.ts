@@ -708,6 +708,7 @@ export function createBookPageTexture(
 
   // Printed literary passage on lower foreground — generous margins & 2-line drop-cap indent!
   const heading = side === "left" ? act.leftHeading : act.rightHeading;
+  const chapterRef = side === "left" ? act.leftChapterRef : act.rightChapterRef;
   const excerpt = side === "left" ? act.leftExcerpt : act.rightExcerpt;
 
   // Ornamental crimson divider rule with center diamond
@@ -730,12 +731,18 @@ export function createBookPageTexture(
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#412714";
-  ctx.font = '700 27px Georgia, "Times New Roman", serif';
+  // Auto-fit long authentic chapter titles inside the double-rule frame
+  let headingSize = 27;
+  ctx.font = `700 ${headingSize}px Georgia, "Times New Roman", serif`;
+  while (ctx.measureText(heading).width > 740 && headingSize > 19) {
+    headingSize -= 1;
+    ctx.font = `700 ${headingSize}px Georgia, "Times New Roman", serif`;
+  }
   ctx.fillText(heading, 512, 716);
 
   ctx.fillStyle = "#8e281d";
-  ctx.font = '600 18px Georgia, "Times New Roman", serif';
-  ctx.fillText(`ACT ${act.roman}.`, 512, 744);
+  ctx.font = '600 17.5px Georgia, "Times New Roman", serif';
+  ctx.fillText(chapterRef, 512, 744);
 
   // Crimson illuminated drop cap on left page with 2-line indent so line 2 NEVER collides & outer margins stay well inside frame!
   ctx.textAlign = "left";

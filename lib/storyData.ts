@@ -6,10 +6,12 @@ export interface ActDefinition {
   shortLabel: string;
   title: string;
   subtitle: string;
+  leftChapterRef: string;
   leftHeading: string;
   leftCyrillic: string;
   leftExcerpt: string;
   leftPageNum: string;
+  rightChapterRef: string;
   rightHeading: string;
   rightCyrillic: string;
   rightExcerpt: string;
@@ -56,12 +58,16 @@ export interface CharacterEncounter {
   // Camera framing when active (keeps arch + portrait cleanly in left stage, clear of chat drawer & sky epigraph)
   cameraPos: [number, number, number];
   cameraTarget: [number, number, number];
+  preferredBooks: string[];
   passageKeywords: string[];
   starterQuestions: string[];
   fallbackQuote: string;
+  fallbackAttribution: string;
   fallbackReply: string;
 }
 
+// All chapter headings, page excerpts, default quotes, and character quotes below
+// are 100% verbatim from Constance Garnett's translation in public/texts/the_brothers_karamazov.txt.
 export const ACTS: ActDefinition[] = [
   {
     id: "scene1",
@@ -69,19 +75,21 @@ export const ACTS: ActDefinition[] = [
     shortLabel: "I · The Monastery",
     title: "The Monastery & The Metropolis Tavern",
     subtitle: "Skotoprigonyevsk, Late August",
-    leftHeading: "THE BROTHERS KARAMAZOV",
-    leftCyrillic: "КНИГА II · НЕУМЕСТНОЕ СОБРАНИЕ",
+    leftChapterRef: "BOOK II · CHAPTER II",
+    leftHeading: "THE OLD BUFFOON",
+    leftCyrillic: "КНИГА II · СТАРЫЙ ШУТ",
     leftExcerpt:
-      "Alexey Fyodorovich Karamazov was the third son of Fyodor Pavlovich Karamazov, a landowner of our district, well known in his own day—and still remembered among us—owing to his gloomy and tragic death.",
+      "Father Zossima was accompanied by a novice, and by Alyosha. The two monks rose and greeted him with a very deep bow, touching the ground with their fingers; then kissed his hand.",
     leftPageNum: "XLII",
-    rightHeading: "PRO AND CONTRA",
+    rightChapterRef: "BOOK V · CHAPTER V",
+    rightHeading: "THE GRAND INQUISITOR",
     rightCyrillic: "КНИГА V · ВЕЛИКИЙ ИНКВИЗИТОР",
     rightExcerpt:
-      "Ivan listened to him with a strange, uneasy smile. “You are a monk,” he said, “and so, of course, you see things differently. But I cannot accept your world. I want truth, and I do not find it there.” Alyosha looked at him with warm earnestness.",
+      "When the Inquisitor ceased speaking he waited some time for his Prisoner to answer him. His silence weighed down upon him. He saw that the Prisoner had listened intently all the time, looking gently in his face and evidently not wishing to reply.",
     rightPageNum: "XLIII",
     defaultQuote:
-      "There is no creature so vile and abject, brother, but that it, too, may be redeemed and made holy.",
-    defaultAttribution: "— Dostoevsky",
+      "Above all, don’t lie to yourself. The man who lies to himself and listens to his own lie comes to such a pass that he cannot distinguish the truth within him, or around him, and so loses all respect for himself and for others.",
+    defaultAttribution: "— Book II, Chapter II · The Old Buffoon",
     ambientTint: 0x3b281c,
     candleColor: 0xffb65c,
     accentColor: 0xe6b865,
@@ -92,19 +100,21 @@ export const ACTS: ActDefinition[] = [
     shortLabel: "II · Cana & Mokroe",
     title: "Cana of Galilee & The Feast at Mokroe",
     subtitle: "The Night of Reckoning",
+    leftChapterRef: "BOOK VII · CHAPTER IV",
     leftHeading: "CANA OF GALILEE",
     leftCyrillic: "КНИГА VII · КАНА ГАЛИЛЕЙСКАЯ",
     leftExcerpt:
-      "The vault of heaven, full of soft, shining stars, stretched vast and fathomless above him. The silence of earth seemed to melt into the silence of the heavens. Suddenly, he threw himself on the earth and kissed it weeping.",
+      "The vault of heaven, full of soft, shining stars, stretched vast and fathomless above him. The Milky Way ran in two pale streams from the zenith to the horizon. The fresh, motionless, still night enfolded the earth.",
     leftPageNum: "CCXVIII",
-    rightHeading: "DELIRIUM AT MOKROE",
-    rightCyrillic: "КНИГА VIII · В МОКРОМ",
+    rightChapterRef: "BOOK VIII · CHAPTER VIII",
+    rightHeading: "DELIRIUM",
+    rightCyrillic: "КНИГА VIII · БРЕД",
     rightExcerpt:
-      "Lanterns blazed across the wooden gallery while the chorus swelled into wild, plaintive song. Grushenka laughed through sudden tears, and Mitya stood beside the doorway—torn between dread and an overwhelming, reckless joy.",
+      "Mitya bustled about. All sorts of people began coming into the room to look on, peasants and their women, who had been roused from sleep and attracted by the hopes of another marvelous entertainment such as they had enjoyed a month before.",
     rightPageNum: "CCXIX",
     defaultQuote:
-      "The silence of earth seemed to melt into the silence of the heavens; he kissed the earth and vowed to love it for ever.",
-    defaultAttribution: "— Book VII, Cana of Galilee",
+      "The silence of earth seemed to melt into the silence of the heavens. The mystery of earth was one with the mystery of the stars....",
+    defaultAttribution: "— Book VII, Chapter IV · Cana Of Galilee",
     ambientTint: 0x252436,
     candleColor: 0xffb357,
     accentColor: 0xd9b978,
@@ -115,19 +125,22 @@ export const ACTS: ActDefinition[] = [
     shortLabel: "III · The Winter Storm",
     title: "The Garret, The Snow & Ivan's Nightmare",
     subtitle: "The Eve of the Trial",
-    leftHeading: "THE THIRD INTERVIEW",
-    leftCyrillic: "КНИГА XI · ТРЕТЬЕ СВИДАНИЕ",
+    leftChapterRef: "BOOK XI · CHAPTER VIII",
+    leftHeading: "THE THIRD AND LAST INTERVIEW WITH SMERDYAKOV",
+    leftCyrillic: "КНИГА XI · ТРЕТЬЕ И ПОСЛЕДНЕЕ СВИДАНИЕ",
     leftExcerpt:
-      "Snow lashed against the shuttered garret window. A single tallow candle guttered beside the green-covered ledger, and Smerdyakov sat motionless in the cold hush, his pale gaze fixed upon the door.",
+      "Ivan strode alone in the darkness, unconscious of the storm, instinctively picking out his way. His head ached and there was a painful throbbing in his temples. He felt that his hands were twitching convulsively.",
     leftPageNum: "CDXII",
-    rightHeading: "IVAN'S NIGHTMARE",
-    rightCyrillic: "КНИГА XI · ЧЕРТ. КОШМАР ИВАНА",
+    rightChapterRef: "BOOK XI · CHAPTER IX",
+    rightHeading: "THE DEVIL. IVAN’S NIGHTMARE",
+    rightCyrillic: "КНИГА XI · ЧЕРТ. КОШМАР ИВАНА ФЕДОРОВИЧА",
     rightExcerpt:
-      "A cold gust whirled beneath the lone streetlamp. Inside the parlor, the mirror caught the amber gleam of the hearth—and seated calmly upon the velvet divan opposite Ivan was an uninvited gentleman in worn tweed.",
+      "You are a lie, you are my illness, you are a phantom. It’s only that I don’t know how to destroy you and I see I must suffer for a time. You are my hallucination.",
     rightPageNum: "CDXIII",
     defaultQuote:
-      "If there is no immortality, then everything is permitted—and yet conscience refuses to fall silent in the snow.",
-    defaultAttribution: "— Book XI, Ivan",
+      "For if there’s no everlasting God, there’s no such thing as virtue, and there’s no need of it.",
+    defaultAttribution:
+      "— Book XI, Chapter VIII · The Third And Last Interview With Smerdyakov",
     ambientTint: 0x212938,
     candleColor: 0xffa654,
     accentColor: 0xc9a36a,
@@ -138,19 +151,21 @@ export const ACTS: ActDefinition[] = [
     shortLabel: "IV · The Courtroom",
     title: "A Judicial Error",
     subtitle: "The District Court of Skotoprigonyevsk",
-    leftHeading: "A JUDICIAL ERROR",
-    leftCyrillic: "КНИГА XII · СУДЕБНАЯ ОШИБКА",
+    leftChapterRef: "BOOK XII · CHAPTER I",
+    leftHeading: "THE FATAL DAY",
+    leftCyrillic: "КНИГА XII · РОКОВОЙ ДЕНЬ",
     leftExcerpt:
-      "From the tall classical colonnade fell long shafts of wintry light across the crowded gallery. Witnesses rose and trembled beneath the gilded scales, while every word echoed through the breathless hall.",
+      "Visitors had arrived not only from the chief town of our province, but from several other Russian towns, as well as from Moscow and Petersburg. Among them were lawyers, ladies, and even several distinguished personages.",
     leftPageNum: "DXCVI",
-    rightHeading: "THE VERDICT",
-    rightCyrillic: "КНИГА XII · РЕЧЬ ЗАЩИТНИКА",
+    rightChapterRef: "BOOK XII · CHAPTER XIV",
+    rightHeading: "THE PEASANTS STAND FIRM",
+    rightCyrillic: "КНИГА XII · МУЖИЧКИ ЗА СЕБЯ ПОСТОЯЛИ",
     rightExcerpt:
-      "Fetyukovich leaned over the carved lectern, his voice ringing with measured eloquence, while behind the rail Mitya gripped the timber dock—waiting for twelve peasant jurors to weigh a human soul.",
+      "And the same answer was repeated to every question: “Yes, guilty!” and without the slightest extenuating comment. This no one had expected; almost every one had reckoned upon a recommendation to mercy, at least.",
     rightPageNum: "DXCVII",
     defaultQuote:
-      "Remember that you hold a human soul in your hands; let mercy temper the stern letter of judgment.",
-    defaultAttribution: "— Book XII, A Judicial Error",
+      "Better acquit ten guilty men than punish one innocent man!",
+    defaultAttribution: "— Book XII, Chapter XIII · A Corrupter Of Thought",
     ambientTint: 0x33261d,
     candleColor: 0xffbc6b,
     accentColor: 0xe3ba6d,
@@ -176,6 +191,7 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [-1.85, 3.05, -0.35],
     cameraPos: [-1.15, 2.55, 4.15],
     cameraTarget: [-1.25, 1.38, -0.35],
+    preferredBooks: ["Book II.", "Book VI."],
     passageKeywords: ["zossima", "active love", "responsible", "brother", "monk", "forgiveness"],
     starterQuestions: [
       "What does it mean that each of us is responsible for all?",
@@ -183,7 +199,8 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
       "What counsel do you leave for young Alyosha?",
     ],
     fallbackQuote:
-      "Love in action is a harsh and dreadful thing compared with love in dreams.",
+      "I am sorry I can say nothing more consoling to you, for love in action is a harsh and dreadful thing compared with love in dreams.",
+    fallbackAttribution: "Book II, Chapter IV · A Lady Of Little Faith",
     fallbackReply:
       "Sit near the candle, dear friend. My strength wanes, yet my heart is full of quiet joy. Do not fear the turmoil of the world—love one another humbly, for every small mercy plants a seed of eternity.",
   },
@@ -204,6 +221,7 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [-1.25, 2.82, 0.45],
     cameraPos: [-0.45, 2.22, 4.65],
     cameraTarget: [-0.72, 0.96, 0.95],
+    preferredBooks: ["Book I.", "Book II."],
     passageKeywords: ["fyodor", "buffoon", "carriage", "monastery", "shame", "diderot"],
     starterQuestions: [
       "Why did you turn dinner with the monks into a scandal?",
@@ -211,7 +229,8 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
       "Why are you insisting on taking Alyosha away?",
     ],
     fallbackQuote:
-      "Above all, do not lie to yourself. The man who lies to himself comes to a point where he cannot distinguish the truth.",
+      "Indeed, I always feel when I meet people that I am lower than all, and that they all take me for a buffoon.",
+    fallbackAttribution: "Book II, Chapter II · The Old Buffoon",
     fallbackReply:
       "Ha! Climb into the carriage before the holy fathers slam the gates behind us! You think I play the buffoon for nothing? Old Zossima looked straight into my soul—and that is precisely why a man must laugh before he weeps!",
   },
@@ -233,6 +252,7 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [1.85, 3.05, 0.1],
     cameraPos: [2.15, 2.38, 4.35],
     cameraTarget: [2.18, 1.25, 0.25],
+    preferredBooks: ["Book V."],
     passageKeywords: ["inquisitor", "rebellion", "harmony", "children", "freedom", "ticket"],
     starterQuestions: [
       "On faith and doubt — why return your ticket to God's harmony?",
@@ -240,7 +260,8 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
       "On the meaning of good — what did Christ's silent kiss mean?",
     ],
     fallbackQuote:
-      "It's not God that I don't accept, Alyosha, only I most respectfully return Him the ticket.",
+      "It’s not God that I don’t accept, Alyosha, only I most respectfully return Him the ticket.",
+    fallbackAttribution: "Book V, Chapter IV · Rebellion",
     fallbackReply:
       "I want truth, Alyosha, and I cannot live on mere harmony. If the suffering of even one innocent child is the price of eternal concord, tell me—would you consent to be the architect of such a world?",
   },
@@ -262,6 +283,7 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [2.05, 3.05, 0.1],
     cameraPos: [3.35, 2.38, 4.35],
     cameraTarget: [3.28, 1.25, 0.25],
+    preferredBooks: ["Book V."],
     passageKeywords: ["alyosha", "inquisitor", "kiss", "christ", "tavern", "brother"],
     starterQuestions: [
       "Doesn't the Inquisitor prove humanity wants bread more than freedom?",
@@ -270,6 +292,7 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ],
     fallbackQuote:
       "Your poem is in praise of Jesus, not in blame of Him—as you meant it to be.",
+    fallbackAttribution: "Book V, Chapter V · The Grand Inquisitor",
     fallbackReply:
       "Ivan, your own poem betrays the longing in your heart! The Inquisitor speaks for hours with cold brilliance, yet Christ answers only with a quiet kiss on his bloodless lips—and that flame never goes out.",
   },
@@ -292,6 +315,7 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [-1.85, 3.02, -0.15],
     cameraPos: [-1.1, 2.45, 4.35],
     cameraTarget: [-1.2, 1.22, 0.15],
+    preferredBooks: ["Book VII."],
     passageKeywords: ["cana", "galilee", "earth", "stars", "onion", "zossima"],
     starterQuestions: [
       "Why are you weeping and kissing the earth beneath the stars?",
@@ -299,7 +323,8 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
       "How did your dream of Cana of Galilee restore your faith?",
     ],
     fallbackQuote:
-      "He did not know why he embraced the earth, only that he longed to forgive all and for all, and beg forgiveness.",
+      "But he kissed it weeping, sobbing and watering it with his tears, and vowed passionately to love it, to love it for ever and ever.",
+    fallbackAttribution: "Book VII, Chapter IV · Cana Of Galilee",
     fallbackReply:
       "Look up at the stars—it feels as though threads from every distant world meet in my soul tonight. After all my bitterness today, Grushenka showed me an onion of true mercy, and Father Zossima called me back to joy.",
   },
@@ -320,6 +345,7 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [1.95, 3.06, -0.05],
     cameraPos: [2.2, 2.42, 4.35],
     cameraTarget: [2.2, 1.28, 0.15],
+    preferredBooks: ["Book VII.", "Book VIII."],
     passageKeywords: ["grushenka", "mokroe", "onion", "falcon", "mitya", "forgive"],
     starterQuestions: [
       "What changed in your heart when you met your former officer?",
@@ -327,7 +353,8 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
       "Why did Alyosha's visit move you so deeply?",
     ],
     fallbackQuote:
-      "I am a wicked woman, yet maybe I too gave an onion once—and now I want to live honestly and love my falcon!",
+      "I gave a little onion. Wicked as I’ve been, I want to pray. Mitya, let them dance, don’t stop them. Every one in the world is good.",
+    fallbackAttribution: "Book VIII, Chapter VIII · Delirium",
     fallbackReply:
       "Come, share a glass under the lanterns! Five years I nursed a bitter phantom, and tonight it vanished like smoke. Look at Mitya—my wild, generous falcon. Pray for me that I may become worthy of a new life beside him.",
   },
@@ -348,6 +375,7 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [2.15, 3.06, -0.05],
     cameraPos: [3.4, 2.42, 4.35],
     cameraTarget: [3.35, 1.28, 0.18],
+    preferredBooks: ["Book VIII.", "Book IX."],
     passageKeywords: ["mitya", "babe", "mokroe", "three thousand", "dream", "grigory"],
     starterQuestions: [
       "What troubles you tonight even with Grushenka by your side?",
@@ -355,7 +383,9 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
       "Do you swear you had no part in your father's death?",
     ],
     fallbackQuote:
-      "Why is the babe crying? Why are people poor? I feel a new man rising inside me, brother!",
+      "Tell me why it is those poor mothers stand there? Why are people poor? Why is the babe poor? Why is the steppe barren?",
+    fallbackAttribution:
+      "Book IX, Chapter VIII · The Evidence Of The Witnesses. The Babe",
     fallbackReply:
       "My hands are stained with folly and stolen pride, yes—not my father's blood! Look at the lanterns spinning at Mokroe... I am ashamed of the money I squandered, yet tonight my heart aches for every suffering soul on earth.",
   },
@@ -378,14 +408,17 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [-2.05, 3.05, -0.15],
     cameraPos: [-1.45, 2.42, 4.35],
     cameraTarget: [-1.52, 1.28, -0.05],
-    passageKeywords: ["smerdyakov", "permitted", "murder", "ivan", "three thousand", "confess"],
+    preferredBooks: ["Book XI."],
+    passageKeywords: ["smerdyakov", "lawful", "murder", "ivan", "three thousand", "murderer"],
     starterQuestions: [
       "Why do you claim Ivan is the real murderer?",
       "Do you feel no remorse for what happened to Fyodor Pavlovich?",
       "Why did you return the money instead of fleeing to France?",
     ],
     fallbackQuote:
-      "You murdered him; you are the real murderer, I was only your instrument, your faithful servant.",
+      "And so I want to prove to your face this evening that you are the only real murderer in the whole affair, and I am not the real murderer, though I did kill him.",
+    fallbackAttribution:
+      "Book XI, Chapter VIII · The Third And Last Interview With Smerdyakov",
     fallbackReply:
       "Mind the draft from the shutter, sir. Ivan Fyodorovich taught me that if there is no God, then everything is lawful—only he lacked the nerve to live by his own cleverness. Let him try explaining that to the court tomorrow.",
   },
@@ -406,14 +439,16 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [0.18, 3.06, 0.25],
     cameraPos: [0.88, 2.38, 4.55],
     cameraTarget: [0.85, 1.25, 0.45],
-    passageKeywords: ["ivan", "snow", "smerdyakov", "guilt", "madness", "trial"],
+    preferredBooks: ["Book XI."],
+    passageKeywords: ["ivan", "snowstorm", "smerdyakov", "guilt", "murderer", "court"],
     starterQuestions: [
       "What did Smerdyakov just confess to you in the garret?",
       "Will you testify tomorrow to save Dmitry?",
       "Do you still believe that everything is permitted?",
     ],
     fallbackQuote:
-      "If it wasn't Dmitry, then it was Smerdyakov—and if it was Smerdyakov, then I am his accomplice.",
+      "If it’s not Dmitri, but Smerdyakov who’s the murderer, I share his guilt, for I put him up to it.",
+    fallbackAttribution: "Book XI, Chapter VII · The Second Visit To Smerdyakov",
     fallbackReply:
       "The snow burns my temples, yet I cannot shake his voice. All my grand rebellion against the cosmos—and when it came to my own father's house, I left the door unlatched. Tomorrow I must go to the court, even if my mind shatters.",
   },
@@ -435,14 +470,16 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [2.02, 3.05, -0.15],
     cameraPos: [3.15, 2.42, 4.35],
     cameraTarget: [3.12, 1.28, -0.05],
-    passageKeywords: ["devil", "nightmare", "geological", "hallucination", "couch", "gentleman"],
+    preferredBooks: ["Book XI."],
+    passageKeywords: ["devil", "nightmare", "hallucination", "sofa", "phantom", "gentleman"],
     starterQuestions: [
       "You are only my own fevered hallucination—why won't you vanish?",
       "Why do you mock my Geological Cataclysm and Grand Inquisitor?",
       "Do you exist at all, or do you merely echo my worst thoughts?",
     ],
     fallbackQuote:
-      "Je pense, donc je suis—I know that for a fact; all the rest is a matter of philosophical politeness.",
+      "I am x in an indeterminate equation. I am a sort of phantom in life who has lost all beginning and end, and who has even forgotten his own name.",
+    fallbackAttribution: "Book XI, Chapter IX · The Devil. Ivan’s Nightmare",
     fallbackReply:
       "Come now, mon cher, why such indignation toward a shabby houseguest? You despise me precisely because I wear your own smartest thoughts in slightly worn tweed. Without a little negation, my friend, the whole universe would turn into an endless church service!",
   },
@@ -465,14 +502,16 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [-1.75, 3.12, -0.1],
     cameraPos: [-1.25, 2.48, 4.45],
     cameraTarget: [-1.32, 1.32, 0.1],
-    passageKeywords: ["katerina", "letter", "proof", "witness", "ivan", "trial"],
+    preferredBooks: ["Book XII."],
+    passageKeywords: ["katerina", "letter", "mathematical", "witness", "document", "katya"],
     starterQuestions: [
       "Why did you produce Dmitry's letter right after defending him?",
       "Were you trying to ruin Dmitry, or to protect Ivan?",
       "Do you regret your testimony now?",
     ],
     fallbackQuote:
-      "I have ruined him—I held out that fatal letter like a mathematical proof, and my own pride blinded me.",
+      "Here is a document, a letter ... take it, read it quickly, quickly! It’s a letter from that monster ... that man there, there!",
+    fallbackAttribution: "Book XII, Chapter V · A Sudden Catastrophe",
     fallbackReply:
       "Do not look at me with pity—I deserve none. When I saw Ivan breaking before the entire court, terror seized me and I threw Mitya's drunken letter onto the table. I thought my devotion was noble, and it was only pride and fear.",
   },
@@ -493,14 +532,16 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [0.0, 3.22, -0.15],
     cameraPos: [0.85, 2.52, 4.55],
     cameraTarget: [0.85, 1.36, 0.05],
-    passageKeywords: ["fetyukovich", "jury", "guilty", "father", "verdict", "justice"],
+    preferredBooks: ["Book XII."],
+    passageKeywords: ["fetyukovitch", "jury", "guilty", "acquit", "mercy", "justice"],
     starterQuestions: [
       "How could the jury convict Dmitry with no direct proof?",
       "Did your closing speech about fatherhood alienate the jurors?",
       "What does this verdict say about Russian justice?",
     ],
     fallbackQuote:
-      "Better to acquit ten guilty men than to condemn one innocent soul upon conjecture alone.",
+      "Better acquit ten guilty men than punish one innocent man!",
+    fallbackAttribution: "Book XII, Chapter XIII · A Corrupter Of Thought",
     fallbackReply:
       "A grave judicial error has been committed beneath these very columns. We dismantled every circumstantial link, yet the jurors judged a passionate man by rumor and scandal rather than proof. Justice trembles when rhetoric yields to prejudice.",
   },
@@ -521,14 +562,16 @@ export const CHARACTER_ENCOUNTERS: CharacterEncounter[] = [
     ribbonPos: [1.75, 3.12, -0.1],
     cameraPos: [3.05, 2.48, 4.45],
     cameraTarget: [3.02, 1.32, 0.1],
-    passageKeywords: ["siberia", "convicted", "guilty", "america", "grushenka", "innocent"],
+    preferredBooks: ["Book XII.", "EPILOGUE"],
+    passageKeywords: ["siberia", "guilty", "america", "russia", "innocent", "jury"],
     starterQuestions: [
       "How will you endure the sentence to Siberia?",
       "Are you considering Ivan's plan to escape to America?",
       "What keeps your spirit alive after the guilty verdict?",
     ],
     fallbackQuote:
-      "I accept the torment not because I killed him, but because I meant to—and yet how could I ever leave Russia behind?",
+      "But, before God, I repeat to you, I am innocent of my father’s blood! For the last time I repeat, it wasn’t I killed him!",
+    fallbackAttribution: "Book XII, Chapter XIV · The Peasants Stand Firm",
     fallbackReply:
       "Guilty on every count... My legs feel like lead, friend. I fear the lash and the mines less than losing Grushenka—and even if I fled to America, my heart would ache every hour for this cruel, beloved Russian earth.",
   },

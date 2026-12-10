@@ -40,56 +40,73 @@ function buildNovelIndex(): IndexedParagraph[] {
     return cachedIndex;
   }
 
-  // Skip the table of contents by starting after the first actual "Book I." prose marker
+  // The Constance Garnett TOC occupies lines 1–135; novel body begins at "PART I" (line 139)
   const lines = raw.split(/\r?\n/);
-  let currentBook = "Book I";
-  let currentChapter = "Chapter I";
-  let passedToc = false;
+  let currentBook = "Book I. The History Of A Family";
+  let currentChapter = "Chapter I. Fyodor Pavlovitch Karamazov";
+  let inBody = false;
   let buffer: string[] = [];
   const paragraphs: IndexedParagraph[] = [];
 
   const flush = () => {
-    if (!passedToc || buffer.length === 0) {
+    if (!inBody || buffer.length === 0) {
       buffer = [];
       return;
     }
     const text = buffer
       .join(" ")
       .replace(/\s+/g, " ")
+      .replace(/_([^_]+)_/g, "$1")
       .trim();
     buffer = [];
-    if (text.length >= 90 && text.length <= 950) {
+    // Include Dostoevsky's full speeches (Rebellion, Grand Inquisitor, Zossima, Courtroom)
+    if (text.length >= 90 && text.length <= 6000) {
       paragraphs.push({
         id: `p-${paragraphs.length}`,
         book: currentBook,
         chapter: currentChapter,
         text,
-        lower: text.toLowerCase(),
+        lower: text.replace(/\u2010/g, "-").toLowerCase(),
       });
     }
   };
 
   for (let i = 0; i < lines.length; i++) {
     const trimmed = lines[i].trim();
-    if (!passedToc) {
-      // The real prose starts after line ~200 when "Alexey Fyodorovitch" or second "Part I" appears
-      if (i > 160 && (/^Part\s+I\b/i.test(trimmed) || /^Book\s+I\./i.test(trimmed))) {
-        passedToc = true;
-      } else {
-        continue;
+    if (!inBody) {
+      if (i > 134 && trimmed === "PART I") {
+        inBody = true;
       }
+      continue;
     }
 
-    if (/^Book\s+[IVXLC]+\./i.test(trimmed)) {
+    if (/^Footnotes$/i.test(trimmed)) {
       flush();
-      currentBook = trimmed.slice(0, 72);
+      break;
+    }
+
+    if (/^PART\s+[IVX]+$/i.test(trimmed)) {
+      flush();
       continue;
     }
-    if (/^Chapter\s+[IVXLC]+\./i.test(trimmed)) {
+
+    if (/^(Book\s+[IVXLC]+\.|EPILOGUE)/i.test(trimmed)) {
       flush();
-      currentChapter = trimmed.slice(0, 72);
+      currentBook = trimmed === "EPILOGUE" ? "Epilogue" : trimmed;
       continue;
     }
+
+    // Chapter headers span two lines in the Garnett text: "Chapter X." followed by the title
+    if (/^Chapter\s+[IVXLC]+\.$/i.test(trimmed)) {
+      flush();
+      let j = i + 1;
+      while (j < lines.length && lines[j].trim() === "") j++;
+      const title = j < lines.length ? lines[j].trim() : "";
+      currentChapter = title ? `${trimmed} ${title}` : trimmed;
+      i = j;
+      continue;
+    }
+
     if (trimmed === "") {
       flush();
     } else {
@@ -102,19 +119,66 @@ function buildNovelIndex(): IndexedParagraph[] {
   return cachedIndex;
 }
 
-function extractRibbonQuote(text: string): string {
-  // Prefer a crisp quoted sentence or first evocative sentence under 115 chars
-  const quoteMatch = text.match(/[“"][^”"]{24,112}[”"]/);
-  if (quoteMatch) {
-    return quoteMatch[0].replace(/^["“]|["”]$/g, "").trim();
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?]["”]?)\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function extractVerbatimExcerpt(
+  text: string,
+  terms: string[],
+  maxLen = 340
+): string {
+  if (text.length <= maxLen) return text;
+
+  const sentences = splitSentences(text);
+  // Anchor around the sentence with the strongest keyword match
+  let bestIdx = 0;
+  let bestHits = -1;
+  for (let i = 0; i < sentences.length; i++) {
+    const low = sentences[i].replace(/\u2010/g, "-").toLowerCase();
+    let hits = 0;
+    for (const t of terms) {
+      if (low.includes(t)) hits++;
+    }
+    if (hits > bestHits) {
+      bestHits = hits;
+      bestIdx = i;
+    }
   }
-  const sentences = text.split(/(?<=[.!?])\s+/);
-  const candidate =
-    sentences.find((s) => s.length >= 34 && s.length <= 112) ??
-    sentences[0] ??
-    text;
-  if (candidate.length <= 112) return candidate.trim();
-  return `${candidate.slice(0, 106).replace(/\s+\S*$/, "").trim()}…`;
+
+  let acc = "";
+  for (let i = bestIdx; i < sentences.length; i++) {
+    const next = acc ? `${acc} ${sentences[i]}` : sentences[i];
+    if (next.length > maxLen) break;
+    acc = next;
+  }
+  if (acc.length >= 60) return acc.replace(/^[“"]|[”"]$/g, "").trim();
+
+  const fallback = sentences[bestIdx] ?? text;
+  const cleaned = fallback.replace(/^[“"]|[”"]$/g, "").trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen - 4).replace(/\s+\S*$/, "")}…`;
+}
+
+function extractRibbonQuote(text: string, terms: string[]): string {
+  const sentences = splitSentences(text);
+  // Prefer a complete verbatim sentence containing a matched term within ribbon length
+  const matching = sentences.filter((s) => {
+    const low = s.replace(/\u2010/g, "-").toLowerCase();
+    return terms.some((t) => low.includes(t));
+  });
+  const pool = matching.length > 0 ? matching : sentences;
+  const ideal = pool.find((s) => {
+    const clean = s.replace(/^["“]|["”]$/g, "").trim();
+    return clean.length >= 34 && clean.length <= 145;
+  });
+  const raw = ideal ?? pool[0] ?? text;
+  const cleaned = raw.replace(/^["“]|["”]$/g, "").trim();
+  if (cleaned.length <= 148) return cleaned;
+  return `${cleaned.slice(0, 142).replace(/\s+\S*$/, "").trim()}…`;
 }
 
 function tokenizeQuery(input: string): string[] {
@@ -162,37 +226,41 @@ export async function GET(req: Request) {
 
   const index = buildNovelIndex();
   const encounter = getCharacterEncounter(scene, character);
+  const preferredBooks = (encounter?.preferredBooks ?? []).map((b) =>
+    b.toLowerCase()
+  );
 
-  const terms = [
-    ...(encounter?.passageKeywords ?? []),
-    ...tokenizeQuery(query),
-  ];
+  const keywordTerms = (encounter?.passageKeywords ?? []).map((t) =>
+    t.toLowerCase()
+  );
+  const queryTerms = tokenizeQuery(query);
+  const querySet = new Set(queryTerms);
+  const uniqueTerms = Array.from(new Set([...queryTerms, ...keywordTerms]));
 
-  const uniqueTerms = Array.from(new Set(terms.map((t) => t.toLowerCase())));
   const scored: PassageHit[] = [];
 
   for (const para of index) {
-    let score = 0;
-    for (let i = 0; i < uniqueTerms.length; i++) {
-      const term = uniqueTerms[i];
+    let termScore = 0;
+    for (const term of uniqueTerms) {
       if (para.lower.includes(term)) {
-        // Weight user query terms slightly higher than baseline character keywords
-        score += i >= (encounter?.passageKeywords.length ?? 0) ? 3 : 2;
+        termScore += querySet.has(term) ? 3 : 2;
       }
     }
-    if (score >= 3) {
-      // Bonus for dialogue or evocative medium-length excerpts
+    if (termScore >= 2) {
+      let score = termScore;
+      // Strongly prefer passages from the exact Books belonging to this Act & encounter
+      const paraBookLower = para.book.toLowerCase();
+      if (preferredBooks.some((pb) => paraBookLower.startsWith(pb))) {
+        score += 5;
+      }
       if (para.text.includes("“") || para.text.includes('"')) score += 1;
-      if (para.text.length >= 160 && para.text.length <= 460) score += 1;
+      if (para.text.length >= 140 && para.text.length <= 700) score += 1;
       scored.push({
         id: para.id,
         book: para.book,
         chapter: para.chapter,
-        excerpt:
-          para.text.length > 340
-            ? `${para.text.slice(0, 336).replace(/\s+\S*$/, "")}…`
-            : para.text,
-        ribbonQuote: extractRibbonQuote(para.text),
+        excerpt: extractVerbatimExcerpt(para.text, uniqueTerms, 340),
+        ribbonQuote: extractRibbonQuote(para.text, uniqueTerms),
         score,
       });
     }
@@ -212,10 +280,11 @@ export async function GET(req: Request) {
   }
 
   if (picked.length === 0 && encounter) {
+    const [bookPart, chapterPart] = encounter.fallbackAttribution.split(" · ");
     picked.push({
       id: "fallback",
-      book: "The Brothers Karamazov",
-      chapter: encounter.location,
+      book: bookPart ?? "The Brothers Karamazov",
+      chapter: chapterPart ?? encounter.fallbackAttribution,
       excerpt: encounter.fallbackQuote,
       ribbonQuote: encounter.fallbackQuote,
       score: 1,
