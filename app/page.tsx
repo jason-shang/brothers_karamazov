@@ -354,7 +354,7 @@ export default function Home() {
 
       {/* Left-Side Live Prose Ribbon Ticker (Visible while walking or conversing!) */}
       {activePassages.length > 0 && (
-        <div className="pointer-events-none fixed bottom-28 left-4 z-20 hidden max-w-sm rounded-xl border border-amber-300/20 bg-[#0b0e1b]/72 px-4 py-2.5 backdrop-blur-md md:block lg:left-6">
+        <div className="pointer-events-none fixed bottom-44 left-4 z-20 hidden max-w-sm rounded-xl border border-amber-300/20 bg-[#0b0e1b]/72 px-4 py-2.5 backdrop-blur-md md:block lg:left-6">
           <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.18em] text-amber-300/85">
             <Sparkles className="h-3 w-3" />
             Orbiting in the Night Air · {activePassages[0].book}
