@@ -78,7 +78,7 @@ export default function Home() {
       {!activeEncounter && (
         <nav
           aria-label="Theatre Acts"
-          className="fixed bottom-5 left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full border border-[#c69a4e]/45 bg-[#170909]/88 px-2.5 py-2 shadow-[0_14px_40px_rgba(0,0,0,0.8)] backdrop-blur-md"
+          className="fixed bottom-4 left-1/2 z-20 flex max-w-[96vw] -translate-x-1/2 flex-nowrap items-center justify-center gap-1 overflow-x-auto rounded-full border border-[#c69a4e]/45 bg-[#170909]/90 px-2 py-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.8)] backdrop-blur-md"
         >
           {ACTS.map((act) => {
             const isActive = act.id === sceneId;
@@ -87,7 +87,7 @@ export default function Home() {
                 key={act.id}
                 type="button"
                 onClick={() => handleSelectAct(act.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium tracking-wide transition sm:px-4 sm:text-[13px] ${
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium tracking-wide transition sm:px-3.5 sm:text-[13px] ${
                   isActive
                     ? "border border-[#ebca7a]/80 bg-gradient-to-b from-[#96222c] to-[#68121a] text-[#fff4de] shadow-[0_0_16px_rgba(235,202,122,0.28)]"
                     : "border border-transparent text-[#d7be94] hover:border-[#b98d46]/40 hover:bg-[#281110] hover:text-[#f8ebd0]"

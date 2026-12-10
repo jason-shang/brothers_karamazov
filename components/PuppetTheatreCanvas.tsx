@@ -368,7 +368,7 @@ export default function PuppetTheatreCanvas({
 
     // Curtain transition state machine (starts opening gracefully on mount!)
     let curtainPhase: CurtainPhase = "opening";
-    let curtainClosedAmt = 0.88; // 0 = open, 1 = fully closed
+    let curtainClosedAmt = 0.35; // 0 = open, 1 = fully closed (parts quickly on initial load)
     let curtainTimer = 0;
     const CLOSE_DURATION = 0.46;
     const HOLD_DURATION = 0.34;
@@ -719,7 +719,7 @@ export default function PuppetTheatreCanvas({
           projVec.project(camera);
           const screenX = (projVec.x * 0.5 + 0.5) * viewportW;
           const screenY = (-projVec.y * 0.5 + 0.5) * viewportH;
-          btn.style.transform = `translate3d(${screenX.toFixed(1)}px, ${screenY.toFixed(1)}px, 0) translate(-50%, 6px)`;
+          btn.style.transform = `translate3d(${screenX.toFixed(1)}px, ${Math.min(screenY - 14, viewportH - 118).toFixed(1)}px, 0) translate(-50%, -100%)`;
         }
       }
 

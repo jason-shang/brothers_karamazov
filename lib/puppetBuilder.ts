@@ -313,9 +313,10 @@ export function createMarionettePuppet(
   neck.position.y = -0.18;
   headGroup.add(neck);
 
-  // Sculpted oval cranium
-  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.28, 22, 18), porcelainSkinMat);
-  cranium.scale.set(0.92, 1.08, 0.86);
+  // Sculpted oval cranium (flattened slightly in Z so cameo portrait sits cleanly proud in front)
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.27, 22, 18), porcelainSkinMat);
+  cranium.scale.set(0.92, 1.06, 0.68);
+  cranium.position.set(0, 0, -0.02);
   headGroup.add(cranium);
 
   // Warm theatrical cameo portrait medallion mounted cleanly on the front of the head
@@ -325,17 +326,17 @@ export function createMarionettePuppet(
     roughness: 0.44,
     metalness: 0.05,
     emissive: new THREE.Color(0x2a1c12),
-    emissiveIntensity: 0.22,
+    emissiveIntensity: 0.24,
   });
-  const facePlate = new THREE.Mesh(new THREE.CircleGeometry(0.255, 28), cameoMat);
+  const facePlate = new THREE.Mesh(new THREE.CircleGeometry(0.258, 28), cameoMat);
   facePlate.scale.set(0.92, 1.05, 1);
-  facePlate.position.set(0, 0.0, 0.235);
+  facePlate.position.set(0, 0.0, 0.245);
   headGroup.add(facePlate);
 
   // Gilded porcelain bezel rim around cameo face
-  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.248, 0.016, 10, 28), brassMat);
+  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.252, 0.017, 10, 28), brassMat);
   bezel.scale.set(0.92, 1.05, 1);
-  bezel.position.set(0, 0.0, 0.232);
+  bezel.position.set(0, 0.0, 0.242);
   headGroup.add(bezel);
 
   // Tailored Hair & Hat silhouettes
@@ -394,8 +395,9 @@ export function createMarionettePuppet(
         : costume.headgear === "officerSwept"
           ? hairChestnutMat
           : hairDarkMat;
-    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), mat);
-    hairCap.position.set(0, 0.05, -0.03);
+    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), mat);
+    hairCap.scale.set(0.98, 1.02, 0.68);
+    hairCap.position.set(0, 0.06, -0.06);
     headGroup.add(hairCap);
   }
 
