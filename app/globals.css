@@ -4,44 +4,76 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 20 14.3% 4.1%;
+    --background: 24 24% 4%;
+    --foreground: 38 46% 89%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 20 14.3% 4.1%;
+    --card: 24 22% 8%;
+    --card-foreground: 38 46% 89%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 20 14.3% 4.1%;
+    --popover: 24 22% 8%;
+    --popover-foreground: 38 46% 89%;
 
-    --primary: 24 9.8% 10%;
-    --primary-foreground: 60 9.1% 97.8%;
+    --primary: 41 56% 60%;
+    --primary-foreground: 24 28% 8%;
 
-    --secondary: 60 4.8% 95.9%;
-    --secondary-foreground: 24 9.8% 10%;
+    --secondary: 24 18% 14%;
+    --secondary-foreground: 38 42% 85%;
 
-    --muted: 60 4.8% 95.9%;
-    --muted-foreground: 25 5.3% 44.7%;
+    --muted: 24 15% 15%;
+    --muted-foreground: 34 18% 64%;
 
-    --accent: 60 4.8% 95.9%;
-    --accent-foreground: 24 9.8% 10%;
+    --accent: 41 56% 60%;
+    --accent-foreground: 24 28% 8%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 60 9.1% 97.8%;
+    --destructive: 0 58% 42%;
+    --destructive-foreground: 38 46% 95%;
 
-    --border: 20 5.9% 90%;
-    --input: 20 5.9% 90%;
-    --ring: 20 14.3% 4.1%;
+    --border: 36 28% 22%;
+    --input: 36 24% 20%;
+    --ring: 41 56% 60%;
 
     --radius: 0.5rem;
   }
-
 }
 
 @layer base {
   * {
     @apply border-border;
   }
+  html,
   body {
-    @apply bg-background text-foreground;
+    height: 100%;
+    width: 100%;
+    background-color: #0d0a08;
+    color: #f2e8d5;
   }
+}
+
+/* Archival gilded scrollbars for the Open-Folio panel & index */
+.folio-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.folio-scroll::-webkit-scrollbar-track {
+  background: rgba(18, 13, 10, 0.35);
+}
+
+.folio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 95, 0.32);
+  border-radius: 9999px;
+}
+
+.folio-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 95, 0.55);
+}
+
+.vellum-panel {
+  background:
+    radial-gradient(circle at top left, rgba(212, 175, 95, 0.09), transparent 55%),
+    linear-gradient(180deg, rgba(26, 20, 16, 0.94) 0%, rgba(16, 12, 10, 0.96) 100%);
+  backdrop-filter: blur(18px);
+}
+
+.gold-hairline {
+  border-color: rgba(212, 175, 95, 0.24);
 }
