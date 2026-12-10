@@ -994,16 +994,16 @@ export default function KirigamiBookCanvas({
       const isWide = container.clientWidth >= 1024;
 
       if (activeChar && activeChar.scene === turn.currentScene) {
-        // Frame the active open-air arch & cameo cleanly in the left 58% on desktop, centered on narrow viewports
+        // Frame the active open-air arch & quote ribbon cleanly in the left 58% below the top title
         if (isWide) {
           desiredCamPos.set(
-            activeChar.cameraPos[0] + 0.28 + smoothParallax.x * 0.12,
-            activeChar.cameraPos[1] + smoothParallax.y * 0.08,
-            activeChar.cameraPos[2]
+            activeChar.cameraPos[0] + 0.42 + smoothParallax.x * 0.12,
+            activeChar.cameraPos[1] + 0.22 + smoothParallax.y * 0.08,
+            activeChar.cameraPos[2] + 0.85
           );
           desiredLookAt.set(
-            activeChar.cameraTarget[0] + 0.25,
-            activeChar.cameraTarget[1],
+            activeChar.cameraTarget[0] + 0.38,
+            activeChar.cameraTarget[1] + 0.18,
             activeChar.cameraTarget[2]
           );
         } else {
@@ -1100,12 +1100,12 @@ export default function KirigamiBookCanvas({
       ribbonGroup.visible = ribbonOpacity > 0.02;
 
       if (activeChar && ribbonGroup.visible) {
-        // Strictly clamp quote ribbon cleanly above the active archway, never colliding with masthead or arches
-        const clampedX = THREE.MathUtils.clamp(activeChar.ribbonPos[0], -2.05, 2.05);
+        // Position quote ribbon neatly above the arch while staying clear of the top-left masthead
+        const clampedX = THREE.MathUtils.clamp(activeChar.ribbonPos[0] + 0.25, -1.55, 2.05);
         const clampedY = THREE.MathUtils.clamp(
-          activeChar.ribbonPos[1] + Math.sin(elapsed * 1.1) * 0.04,
-          2.82,
-          3.28
+          activeChar.ribbonPos[1] - 0.36 + Math.sin(elapsed * 1.1) * 0.03,
+          2.38,
+          2.76
         );
         const clampedZ = THREE.MathUtils.clamp(activeChar.ribbonPos[2], -0.45, 0.45);
         ribbonGroup.position.lerp(
@@ -1134,7 +1134,7 @@ export default function KirigamiBookCanvas({
         const el = labelRefs.current[c.encounter.id];
         if (!el) continue;
 
-        if (turn.phase !== "idle") {
+        if (turn.phase !== "idle" || (activeChar && activeChar.id !== c.encounter.id)) {
           el.style.opacity = "0";
           el.style.pointerEvents = "none";
           continue;
