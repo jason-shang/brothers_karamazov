@@ -25,7 +25,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Skotoprigonyevsk — The Brothers Karamazov",
+  title: "The Brothers Karamazov",
   description:
     "Step into an open-air kirigami folio of Dostoevsky's The Brothers Karamazov and converse with its characters.",
   icons: {

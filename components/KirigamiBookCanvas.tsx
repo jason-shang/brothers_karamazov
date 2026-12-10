@@ -1126,6 +1126,7 @@ export default function KirigamiBookCanvas({
     // ── Wall-Clock Driven Animation Loop (Zero THREE.Clock, Framerate-Independent) ──
     const startMs = performance.now();
     let prevMs = startMs;
+    let lastAppliedOpenVal = bookOpenAnimRef.current.value;
     const desiredCamPos = new THREE.Vector3(0, 4.15, 7.65);
     const desiredLookAt = new THREE.Vector3(0, 1.04, 0.08);
     const projVec = new THREE.Vector3();
@@ -1216,13 +1217,11 @@ export default function KirigamiBookCanvas({
       const turn = turnStateRef.current;
       const activeBundle = actBundles[turn.currentScene];
 
-      if (openVal < 1) {
-        // Book opening/closing governs Act pop-up fold state cleanly
+      if (openVal !== lastAppliedOpenVal || openVal < 1) {
+        // Always apply the final openVal === 1 frame even if a slow rAF step jumps straight to completion
         activeBundle.root.visible = popT > 0.01;
         applyFold(activeBundle, popT);
-      } else if (turn.phase === "idle" && !activeBundle.root.visible) {
-        activeBundle.root.visible = true;
-        applyFold(activeBundle, 1);
+        lastAppliedOpenVal = openVal;
       }
 
       if (turn.phase === "folding") {

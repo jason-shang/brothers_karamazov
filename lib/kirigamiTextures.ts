@@ -757,7 +757,7 @@ export function createFrontBookCoverTexture(): THREE.CanvasTexture {
     "#e8c67c"
   );
 
-  // Russian subtitle & Skotoprigonyevsk colophon
+  // Russian subtitle & original 1880 publication colophon
   ctx.strokeStyle = "rgba(218, 174, 92, 0.55)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -771,7 +771,7 @@ export function createFrontBookCoverTexture(): THREE.CanvasTexture {
 
   ctx.fillStyle = "rgba(214, 174, 104, 0.72)";
   ctx.font = '500 18px Georgia, "Times New Roman", serif';
-  ctx.fillText("БРАТЬЯ КАРАМАЗОВЫ  ·  SKOTOPRIGONYEVSK", cx, 1126);
+  ctx.fillText("БРАТЬЯ КАРАМАЗОВЫ  ·  1880", cx, 1126);
 
   return finalizeTexture(canvas);
 }

@@ -87,24 +87,23 @@ export default function Home() {
         onSelectCharacter={handleSelectCharacter}
       />
 
-      {/* 1. Top-Left Engraved Masthead */}
-      <header className="pointer-events-none fixed left-6 top-5 z-30 select-none">
-        <h1
-          className="font-display text-[25px] sm:text-[31px] font-semibold tracking-[0.16em] text-[#f0cc7e]"
-          style={{
-            textShadow: "0 2px 18px rgba(0, 0, 0, 0.85)",
-          }}
-        >
-          SKOTOPRIGONYEVSK
-        </h1>
-        <p className="mt-0.5 font-serif text-[14px] italic tracking-[0.02em] text-[#e5cea4]/85">
-          {!isBookOpen
-            ? "The Brothers Karamazov · Fyodor Dostoevsky"
-            : activeCharacter
-            ? `Act ${currentAct.roman} · ${activeCharacter.location}`
-            : "Click on any character on the page to talk to them"}
-        </p>
-      </header>
+      <h1 className="sr-only">The Brothers Karamazov</h1>
+
+      {/* 1. Top-Left Quiet Reading Prompt (shown once the book is opened) */}
+      {isBookOpen && (
+        <header className="pointer-events-none fixed left-6 top-6 z-30 select-none">
+          <p
+            className="font-serif text-[15px] italic tracking-[0.02em] text-[#ead4ac]/90"
+            style={{
+              textShadow: "0 2px 14px rgba(0, 0, 0, 0.85)",
+            }}
+          >
+            {activeCharacter
+              ? `Act ${currentAct.roman} · ${activeCharacter.location}`
+              : "Click on any character on the page to talk to them"}
+          </p>
+        </header>
+      )}
 
       {/* Calligraphic Epigraph Strip in safe upper sky zone while conversing */}
       {isBookOpen && activeCharacter && ribbonQuote && (
