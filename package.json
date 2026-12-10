@@ -21,6 +21,7 @@
     "@radix-ui/react-label": "^2.1.20",
     "@radix-ui/react-slot": "^1.5.3",
     "@supabase/supabase-js": "^2.41.1",
+    "@types/three": "^0.187.0",
     "@vercel/analytics": "^1.2.2",
     "@vercel/oidc": "^5.0.2",
     "@vercel/speed-insights": "^1.2.0",
@@ -36,6 +37,7 @@
     "svelte": "^5.38.3",
     "tailwind-merge": "^2.2.2",
     "tailwindcss-animate": "^1.0.7",
+    "three": "^0.187.0",
     "zod": "^3.22.4"
   },
   "devDependencies": {

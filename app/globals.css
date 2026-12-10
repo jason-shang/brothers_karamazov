@@ -4,44 +4,102 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 20 14.3% 4.1%;
+    --background: 24 38% 6%;
+    --foreground: 38 62% 88%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 20 14.3% 4.1%;
+    --card: 24 36% 9%;
+    --card-foreground: 38 62% 88%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 20 14.3% 4.1%;
+    --popover: 24 36% 9%;
+    --popover-foreground: 38 62% 88%;
 
-    --primary: 24 9.8% 10%;
-    --primary-foreground: 60 9.1% 97.8%;
+    --primary: 39 67% 58%;
+    --primary-foreground: 24 42% 8%;
 
-    --secondary: 60 4.8% 95.9%;
-    --secondary-foreground: 24 9.8% 10%;
+    --secondary: 26 30% 15%;
+    --secondary-foreground: 38 56% 85%;
 
-    --muted: 60 4.8% 95.9%;
-    --muted-foreground: 25 5.3% 44.7%;
+    --muted: 26 24% 14%;
+    --muted-foreground: 36 32% 62%;
 
-    --accent: 60 4.8% 95.9%;
-    --accent-foreground: 24 9.8% 10%;
+    --accent: 36 52% 24%;
+    --accent-foreground: 40 78% 90%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 60 9.1% 97.8%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 40 70% 95%;
 
-    --border: 20 5.9% 90%;
-    --input: 20 5.9% 90%;
-    --ring: 20 14.3% 4.1%;
+    --border: 36 44% 34%;
+    --input: 36 38% 28%;
+    --ring: 39 68% 58%;
 
-    --radius: 0.5rem;
+    --radius: 0.125rem;
   }
 
-}
-
-@layer base {
   * {
     @apply border-border;
   }
+
+  html,
   body {
-    @apply bg-background text-foreground;
+    height: 100%;
+    overflow: hidden;
+    background-color: #140c08;
+    color: #f3e3c3;
   }
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+}
+
+.font-serif {
+  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+}
+
+.font-sans {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+/* Antique engraved brass-and-walnut gallery plaque double rule */
+.bookbinder-plaque {
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 168, 86, 0.24),
+    0 6px 18px rgba(0, 0, 0, 0.72);
+}
+
+/* Warm stitched leather-and-vellum bookbinder panel surface */
+.folio-panel-surface {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(124, 78, 38, 0.16), transparent 62%),
+    linear-gradient(180deg, #1d120b 0%, #160e09 48%, #130b07 100%);
+}
+
+/* Hand-stamped crimson wax-seal button */
+.wax-seal-btn {
+  background: radial-gradient(circle at 35% 30%, #8c2820 0%, #681b15 62%, #4a120e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 214, 152, 0.34),
+    inset 0 -2px 4px rgba(26, 6, 4, 0.55),
+    0 3px 10px rgba(0, 0, 0, 0.52);
+}
+
+.wax-seal-btn:hover:not(:disabled) {
+  background: radial-gradient(circle at 35% 30%, #a23026 0%, #782019 62%, #54140f 100%);
+}
+
+.kirigami-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.kirigami-scroll::-webkit-scrollbar-track {
+  background: rgba(24, 15, 10, 0.55);
+}
+
+.kirigami-scroll::-webkit-scrollbar-thumb {
+  background: rgba(196, 151, 74, 0.42);
+  border-radius: 1px;
+}
+
+.kirigami-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(228, 184, 102, 0.7);
 }
