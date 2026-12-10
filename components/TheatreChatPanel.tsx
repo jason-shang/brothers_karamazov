@@ -2,15 +2,18 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useChat } from "ai/react";
-import { ArrowLeft, Send, Trash2 } from "lucide-react";
 import type { CharacterPromptData } from "@/app/api/chat/prompts";
 import characterPrompts from "@/public/characterPrompts.json";
-import type { CharacterEncounter } from "@/lib/storyData";
+import Playbill from "@/components/Playbill";
+import { getCameoAvatarUrl } from "@/lib/cameos";
+import { getActById, type CharacterEncounter, type SceneId } from "@/lib/storyData";
 
 interface TheatreChatPanelProps {
   encounter: CharacterEncounter;
   timeLabel: string;
   onClose: () => void;
+  onSelectAct: (sceneId: SceneId) => void;
+  onSelectCharacter: (characterKey: string) => void;
   onSpeakingChange: (speaking: boolean) => void;
 }
 
@@ -20,6 +23,8 @@ export default function TheatreChatPanel({
   encounter,
   timeLabel,
   onClose,
+  onSelectAct,
+  onSelectCharacter,
   onSpeakingChange,
 }: TheatreChatPanelProps) {
   const [offlineFallbackUsed, setOfflineFallbackUsed] = useState(false);
@@ -28,6 +33,10 @@ export default function TheatreChatPanel({
   const localTimerRef = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const act = getActById(encounter.sceneId);
+  const characterIndex = act.encounters.findIndex(
+    (item) => item.characterKey === encounter.characterKey
+  );
 
   const sceneSetup =
     promptsData[encounter.sceneId]?.[encounter.characterKey]?.user ?? "";
@@ -112,6 +121,12 @@ export default function TheatreChatPanel({
   const busy = isLoading || localStreaming;
   const lastIsUser = messages[messages.length - 1]?.role === "user";
 
+  const selectRelativeCharacter = (direction: -1 | 1) => {
+    const nextIndex =
+      (characterIndex + direction + act.encounters.length) % act.encounters.length;
+    onSelectCharacter(act.encounters[nextIndex].characterKey);
+  };
+
   const handleOpenerClick = (opener: string) => {
     if (busy) return;
     void append({ role: "user", content: opener });
@@ -130,140 +145,146 @@ export default function TheatreChatPanel({
   return (
     <aside
       aria-label={`Dialogue with ${encounter.displayName}`}
-      className="fixed inset-y-0 right-0 z-30 flex w-full flex-col border-l border-[#c69a4e]/45 bg-[#160a09]/95 text-[#f4e8d2] shadow-[-18px_0_55px_rgba(0,0,0,0.82)] backdrop-blur-md sm:w-[440px] lg:w-[475px]"
+      className="libretto fixed inset-y-0 right-0 z-30 flex w-full flex-col sm:w-[460px] lg:w-[490px]"
     >
-      {/* Top Bar: Clear Back to Stage + Character Header */}
-      <div className="border-b border-[#b98d46]/30 bg-gradient-to-b from-[#260e10]/90 to-[#180a09]/90 px-5 pb-4 pt-4">
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#c69a4e]/45 bg-[#230e0f]/80 px-3 py-1 text-xs font-medium tracking-wide text-[#f0d396] transition hover:border-[#e6be6c] hover:bg-[#331416] hover:text-[#fff3d6]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to stage
-        </button>
+      <div className="libretto__masthead">
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={onClose} className="letterpress-button">
+            <span aria-hidden="true">←</span> Return to the stage
+          </button>
+          <span className="libretto__folio">{act.numeral} · {timeLabel}</span>
+        </div>
 
-        <div className="mt-3.5 flex items-center gap-3.5">
-          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-[#d4a652]/80 bg-[#2a1510] shadow-[0_0_18px_rgba(212,166,82,0.28)]">
+        <div className="mt-3 flex items-center gap-3.5">
+          <div className="cameo-frame">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={encounter.avatar}
+              src={getCameoAvatarUrl(encounter.avatar)}
               alt={encounter.displayName}
-              className="h-full w-full object-cover object-top sepia-[0.18]"
+              className="h-full w-full object-cover object-top"
             />
+            <span aria-hidden="true" className="wax-seal">K</span>
           </div>
-          <div className="min-w-0">
-            <h2 className="font-display text-2xl font-semibold leading-tight tracking-wide text-[#fbf1de]">
-              {encounter.displayName}
-            </h2>
-            <p className="mt-0.5 text-xs text-[#d6be96]">
-              {encounter.landmark} · {timeLabel}
-            </p>
-            <span className="mt-1.5 inline-block rounded border border-[#c69a4e]/40 bg-[#2b1412] px-2 py-0.5 text-[11px] font-medium text-[#e9c880]">
-              {encounter.roleLabel}
-            </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="libretto__character">{encounter.displayName}</h2>
+            <p className="libretto__place">{encounter.landmark}</p>
+            <p className="libretto__role">{encounter.roleLabel}</p>
+          </div>
+          <div className="character-arrows" aria-label="Change character">
+            <button
+              type="button"
+              onClick={() => selectRelativeCharacter(-1)}
+              aria-label="Previous character"
+              title="Previous character"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => selectRelativeCharacter(1)}
+              aria-label="Next character"
+              title="Next character"
+            >
+              ›
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Scrollable Conversation Area */}
-      <div
-        ref={scrollRef}
-        className="theatre-scroll flex-1 space-y-4 overflow-y-auto px-5 py-4"
-      >
-        {/* Canonical Scene Setup */}
-        {sceneSetup && (
-          <div className="rounded-lg border border-[#b98d46]/30 bg-[#20100e]/80 px-4 py-3 font-serif-book text-[15px] italic leading-relaxed text-[#e6d5b8]">
-            {sceneSetup}
-          </div>
-        )}
+      <Playbill sceneId={encounter.sceneId} onSelectAct={onSelectAct} compact />
 
-        {/* Two Clickable Suggested Openers when empty */}
+      <div className="cameo-strip" aria-label={`Characters in ${act.numeral}`}>
+        {act.encounters.map((item) => {
+          const isActive = item.characterKey === encounter.characterKey;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={isActive ? "true" : undefined}
+              aria-label={`Speak with ${item.displayName}`}
+              title={item.displayName}
+              onClick={() => onSelectCharacter(item.characterKey)}
+              className={`cameo-strip__item ${isActive ? "cameo-strip__item--active" : ""}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={getCameoAvatarUrl(item.avatar)} alt="" />
+              <span>{item.displayName}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div ref={scrollRef} className="theatre-scroll libretto__conversation">
+        {sceneSetup && <div className="scene-setup">{sceneSetup}</div>}
+
         {messages.length === 0 && (
-          <div className="space-y-2 pt-1">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#bfa57b]">
-              Begin the dialogue
-            </p>
-            {encounter.openers.map((opener) => (
+          <div className="mt-5 space-y-3">
+            <p className="libretto__section-label">Suggested cues</p>
+            {encounter.openers.map((opener, index) => (
               <button
                 key={opener}
                 type="button"
                 disabled={busy}
                 onClick={() => handleOpenerClick(opener)}
-                className="block w-full rounded-lg border border-[#b98d46]/35 bg-[#22110f]/75 px-3.5 py-2.5 text-left font-serif-book text-[15px] leading-snug text-[#f2e4ca] transition hover:border-[#e5be6d]/80 hover:bg-[#311614] disabled:opacity-50"
+                className="opener-cue"
               >
-                &ldquo;{opener}&rdquo;
+                <span className="opener-cue__number">{index + 1}.</span>
+                <span>&ldquo;{opener}&rdquo;</span>
               </button>
             ))}
           </div>
         )}
 
-        {/* Messages */}
         {messages.map((message) => {
           const isAssistant = message.role === "assistant";
           return (
             <div
               key={message.id}
-              className={`flex ${isAssistant ? "justify-start" : "justify-end"}`}
+              className={isAssistant ? "libretto-reply" : "visitor-reply"}
             >
-              <div
-                className={`max-w-[88%] whitespace-pre-line rounded-xl px-4 py-2.5 text-[15px] leading-relaxed ${
-                  isAssistant
-                    ? "border border-[#b98d46]/35 bg-[#231210]/95 font-serif-book text-[#f5ead4]"
-                    : "border border-[#9e2c32]/55 bg-[#5a161d]/90 text-[#fdf4e6]"
-                }`}
-              >
-                {message.content}
-              </div>
+              {message.content}
             </div>
           );
         })}
 
-        {/* Waiting indicator before first token arrives */}
         {busy && lastIsUser && (
-          <div className="flex justify-start">
-            <div className="rounded-xl border border-[#b98d46]/30 bg-[#231210]/85 px-4 py-2.5 font-serif-book text-sm italic text-[#d5bc92]">
-              The strings stir…
-            </div>
+          <div className="libretto-reply libretto-reply--waiting">
+            The strings stir…
           </div>
         )}
 
         {offlineFallbackUsed && (
-          <p className="pt-1 text-center font-serif-book text-xs italic text-[#b69c74]/85">
+          <p className="local-voice">
             Local stage voice — live AI backend offline
           </p>
         )}
       </div>
 
-      {/* Input Bar */}
-      <form
-        onSubmit={handleSubmit}
-        className="flex items-center gap-2 border-t border-[#b98d46]/30 bg-[#130807]/95 px-4 py-3.5"
-      >
-        <button
-          type="button"
-          title="Clear conversation"
-          onClick={handleClear}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#b98d46]/35 bg-[#21100e] text-[#cfa968] transition hover:border-[#e5be6d] hover:text-[#f8df9c]"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+      <form onSubmit={handleSubmit} className="libretto__writing-desk">
+        <label htmlFor="theatre-dialogue-input" className="sr-only">
+          Speak to {encounter.displayName}
+        </label>
         <input
+          id="theatre-dialogue-input"
           ref={inputRef}
           type="text"
           value={input}
           onChange={handleInputChange}
           placeholder={`Speak to ${encounter.displayName}…`}
-          className="h-10 flex-1 rounded-lg border border-[#b98d46]/40 bg-[#1e0f0d] px-3.5 text-sm text-[#f7ecd7] placeholder:text-[#a88f6c] focus:border-[#e5be6d] focus:outline-none"
+          className="writing-line"
         />
-        <button
-          type="submit"
-          disabled={busy || !input.trim()}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[#e0b660]/70 bg-gradient-to-b from-[#9c232d] to-[#6f141c] px-4 text-sm font-medium text-[#fdf3df] shadow transition hover:from-[#b32a36] hover:to-[#821922] disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <Send className="h-3.5 w-3.5" />
-          Send
-        </button>
+        <div className="writing-actions">
+          <button type="button" onClick={handleClear} className="letterpress-button">
+            Clear
+          </button>
+          <button
+            type="submit"
+            disabled={busy || !input.trim()}
+            className="letterpress-button letterpress-button--send"
+          >
+            Send
+          </button>
+        </div>
       </form>
     </aside>
   );

@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "bake:cameos": "node scripts/bake-cameos.cjs",
     "start": "next start",
     "lint": "eslint ."
   },

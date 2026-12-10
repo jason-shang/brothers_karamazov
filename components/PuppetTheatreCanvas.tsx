@@ -4,9 +4,12 @@ import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { getActById, type CharacterEncounter, type SceneId } from "@/lib/storyData";
 import {
+  createBullionFringeTexture,
   createMahoganyTexture,
+  createParticleTexture,
   createPedimentCrestTexture,
   createStagePlankTexture,
+  createTarnishedGiltTexture,
   createVelvetTexture,
 } from "@/lib/theatreTextures";
 import {
@@ -128,6 +131,8 @@ export default function PuppetTheatreCanvas({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -139,17 +144,24 @@ export default function PuppetTheatreCanvas({
     camera.lookAt(0, 2.42, 0);
 
     // Warm theatrical base illumination
-    const ambientLight = new THREE.AmbientLight(0xffebd2, 0.72);
-    const hemiLight = new THREE.HemisphereLight(0xffe6c2, 0x26130d, 0.52);
+    const ambientLight = new THREE.AmbientLight(0xffebd2, 0.34);
+    const hemiLight = new THREE.HemisphereLight(0xffe6c2, 0x26130d, 0.28);
     scene.add(ambientLight, hemiLight);
 
     // Main front-overhead warm theatrical wash
-    const keyLight = new THREE.DirectionalLight(0xffe7c4, 1.05);
+    const keyLight = new THREE.DirectionalLight(0xffdfb5, 1.42);
     keyLight.position.set(1.2, 6.2, 6.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.left = -7;
+    keyLight.shadow.camera.right = 7;
+    keyLight.shadow.camera.top = 7;
+    keyLight.shadow.camera.bottom = -2;
+    keyLight.shadow.bias = -0.0004;
     scene.add(keyLight);
 
     // Subtle cool theatrical rim light from fly loft for depth separation
-    const rimLight = new THREE.DirectionalLight(0x9ab8e8, 0.35);
+    const rimLight = new THREE.DirectionalLight(0x9ab8e8, 0.22);
     rimLight.position.set(-2.5, 5.5, -2.5);
     scene.add(rimLight);
 
@@ -160,6 +172,9 @@ export default function PuppetTheatreCanvas({
 
     const followSpot = new THREE.SpotLight(0xffdfb0, 0, 15, Math.PI / 6.5, 0.58, 1.15);
     followSpot.position.set(0, 5.3, 4.4);
+    followSpot.castShadow = true;
+    followSpot.shadow.mapSize.set(512, 512);
+    followSpot.shadow.bias = -0.0005;
     followSpot.target = followSpotTarget;
     scene.add(followSpot);
 
@@ -168,6 +183,9 @@ export default function PuppetTheatreCanvas({
     const mahoganyTex = createMahoganyTexture();
     const velvetTex = createVelvetTexture();
     const crestTex = createPedimentCrestTexture();
+    const giltTex = createTarnishedGiltTexture();
+    const fringeTex = createBullionFringeTexture();
+    const particleTex = createParticleTexture();
 
     const mahoganyMat = new THREE.MeshStandardMaterial({
       map: mahoganyTex,
@@ -176,16 +194,17 @@ export default function PuppetTheatreCanvas({
     });
 
     const goldLeafMat = new THREE.MeshStandardMaterial({
-      color: 0xdcb056,
-      roughness: 0.28,
-      metalness: 0.84,
+      map: giltTex,
+      color: 0xe2c17c,
+      roughness: 0.62,
+      metalness: 0.55,
     });
 
     const velvetMat = new THREE.MeshStandardMaterial({
       map: velvetTex,
-      color: 0xb61e2b,
-      roughness: 0.9,
-      metalness: 0.04,
+      color: 0xffffff,
+      roughness: 0.94,
+      metalness: 0,
       side: THREE.DoubleSide,
     });
 
@@ -202,6 +221,7 @@ export default function PuppetTheatreCanvas({
       })
     );
     stageFloor.position.set(0, -0.3, -0.8);
+    stageFloor.receiveShadow = true;
     stageGroup.add(stageFloor);
 
     // Front dark mahogany apron fascia + brass lip
@@ -233,11 +253,15 @@ export default function PuppetTheatreCanvas({
     // Warm upward footlight glow pools across the puppet line
     const footLightXs = [-3.2, 0, 3.2];
     const footLights: THREE.PointLight[] = footLightXs.map((fx) => {
-      const fl = new THREE.PointLight(0xffbe68, 2.4, 7.6, 1.45);
+      const fl = new THREE.PointLight(0xffb45c, 3.0, 7.6, 1.45);
       fl.position.set(fx, 0.52, 1.95);
       stageGroup.add(fl);
       return fl;
     });
+
+    footLights[1].castShadow = true;
+    footLights[1].shadow.mapSize.set(512, 512);
+    footLights[1].shadow.bias = -0.001;
 
     // === 2. GILDED MAHOGANY PROSCENIUM ARCH & PEDIMENT CREST ===
     const prosceniumGroup = new THREE.Group();
@@ -329,6 +353,37 @@ export default function PuppetTheatreCanvas({
     valance.position.set(0, 4.94, curtainZ + 0.14);
     scene.add(valance);
 
+    const bullionFringe = new THREE.Mesh(
+      new THREE.PlaneGeometry(11.55, 0.24),
+      new THREE.MeshStandardMaterial({
+        map: fringeTex,
+        transparent: true,
+        alphaTest: 0.04,
+        roughness: 0.67,
+        metalness: 0.5,
+        side: THREE.DoubleSide,
+      })
+    );
+    bullionFringe.position.set(0, 4.39, curtainZ + 0.17);
+    scene.add(bullionFringe);
+
+    stageGroup.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    prosceniumGroup.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
+    for (const curtain of [leftCurtainMesh, rightCurtainMesh, valance]) {
+      curtain.castShadow = true;
+      curtain.receiveShadow = true;
+    }
+
     // === 4. DYNAMIC ACT STAGE SET & MARIONETTE PUPPETS ===
     const actContainer = new THREE.Group();
     scene.add(actContainer);
@@ -351,6 +406,12 @@ export default function PuppetTheatreCanvas({
 
       const act = getActById(targetSceneId);
       activeStage = buildActStageSet(targetSceneId);
+      activeStage.group.traverse((object) => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true;
+          object.receiveShadow = true;
+        }
+      });
       actContainer.add(activeStage.group);
 
       activeRigs = act.encounters.map((enc, idx) => {
@@ -366,13 +427,42 @@ export default function PuppetTheatreCanvas({
 
     loadActIntoStage(desiredSceneRef.current);
 
-    // Curtain transition state machine (starts opening gracefully on mount!)
+    const dustPositions = new Float32Array(150 * 3);
+    for (let i = 0; i < 150; i++) {
+      dustPositions[i * 3] = (Math.random() - 0.5) * 9.5;
+      dustPositions[i * 3 + 1] = 0.3 + Math.random() * 4.5;
+      dustPositions[i * 3 + 2] = -1.7 + Math.random() * 4.1;
+    }
+    const dustGeometry = new THREE.BufferGeometry();
+    dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
+    const dustMaterial = new THREE.PointsMaterial({
+      map: particleTex,
+      color: 0xffdfad,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.13,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const dustMotes = new THREE.Points(dustGeometry, dustMaterial);
+    dustMotes.frustumCulled = false;
+    scene.add(dustMotes);
+
     let curtainPhase: CurtainPhase = "opening";
-    let curtainClosedAmt = 0.35; // 0 = open, 1 = fully closed (parts quickly on initial load)
-    let curtainTimer = 0;
-    const CLOSE_DURATION = 0.46;
-    const HOLD_DURATION = 0.34;
-    const OPEN_DURATION = 0.72;
+    let curtainClosedAmt = 0.35;
+    let phaseStartedAt = performance.now();
+    let phaseStartClosedAmt = 0.35;
+    let phaseTargetClosedAmt = 0;
+    let invitationStartedAt = 0;
+    const CLOSE_DURATION = 460;
+    const HOLD_DURATION = 340;
+    const OPEN_DURATION = 720;
+    const beginCurtainPhase = (phase: CurtainPhase, now: number, target: number) => {
+      curtainPhase = phase;
+      phaseStartedAt = now;
+      phaseStartClosedAmt = curtainClosedAmt;
+      phaseTargetClosedAmt = target;
+    };
 
     const applyCurtainScale = (closedAmt: number) => {
       // At closedAmt = 0 (open), curtains rest gracefully tucked on left/right wings (scaleX = 0.14)
@@ -479,21 +569,21 @@ export default function PuppetTheatreCanvas({
       smoothPointer.x += (pointerNdc.x - smoothPointer.x) * Math.min(1, dt * 6);
       smoothPointer.y += (pointerNdc.y - smoothPointer.y) * Math.min(1, dt * 6);
 
-      // === Curtain State Machine ===
+      // Wall-clock phase timestamps keep the choreography identical at any frame rate.
       if (desiredSceneRef.current !== renderedSceneRef.current && curtainPhase === "open") {
-        curtainPhase = "closing";
-        curtainTimer = 0;
+        beginCurtainPhase("closing", now, 1);
         setCurtainsHiddenForLabels(true);
       }
 
       if (curtainPhase === "closing") {
-        curtainTimer += dt;
-        const p = Math.min(1, curtainTimer / CLOSE_DURATION);
-        curtainClosedAmt = easeInOutCubic(p);
+        const p = Math.min(1, (now - phaseStartedAt) / CLOSE_DURATION);
+        curtainClosedAmt = THREE.MathUtils.lerp(
+          phaseStartClosedAmt,
+          phaseTargetClosedAmt,
+          easeInOutCubic(p)
+        );
         applyCurtainScale(curtainClosedAmt);
         if (p >= 1) {
-          curtainPhase = "closed";
-          curtainTimer = 0;
           const nextAct = getActById(desiredSceneRef.current);
           setIntermissionAct({
             numeral: nextAct.numeral,
@@ -501,23 +591,27 @@ export default function PuppetTheatreCanvas({
             timeLabel: nextAct.timeLabel,
           });
           loadActIntoStage(desiredSceneRef.current);
+          beginCurtainPhase("closed", now, 1);
         }
       } else if (curtainPhase === "closed") {
-        curtainTimer += dt;
-        if (curtainTimer >= HOLD_DURATION) {
-          curtainPhase = "opening";
-          curtainTimer = 0;
+        if (now - phaseStartedAt >= HOLD_DURATION) {
+          beginCurtainPhase("opening", now, 0);
           setIntermissionAct(null);
         }
       } else if (curtainPhase === "opening") {
-        curtainTimer += dt;
-        const p = Math.min(1, curtainTimer / OPEN_DURATION);
-        curtainClosedAmt = 1 - easeInOutCubic(p);
+        const p = Math.min(1, (now - phaseStartedAt) / OPEN_DURATION);
+        curtainClosedAmt = THREE.MathUtils.lerp(
+          phaseStartClosedAmt,
+          phaseTargetClosedAmt,
+          easeInOutCubic(p)
+        );
         applyCurtainScale(curtainClosedAmt);
         if (p >= 1) {
           curtainPhase = "open";
           curtainClosedAmt = 0;
+          applyCurtainScale(0);
           setCurtainsHiddenForLabels(false);
+          if (invitationStartedAt === 0) invitationStartedAt = now;
         }
       }
 
@@ -547,14 +641,17 @@ export default function PuppetTheatreCanvas({
           pz + dist
         );
       } else {
-        // Overview: frame full gilded proscenium, stage apron, footlights, and all puppets clearly
-        const overviewZ = aspect < 1.35 ? 12.8 : aspect < 1.6 ? 11.7 : 10.95;
+        const distForHeight = aspect < 1.35 ? 12.8 : aspect < 1.6 ? 12.1 : 12.3;
+        const halfStageWidth = aspect < 0.8 ? 4.35 : aspect < 1.35 ? 5.1 : 6.2;
+        const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+        const distForWidth = halfStageWidth / (tanHalfFov * aspect);
+        const overviewZ = Math.max(distForHeight, distForWidth);
         desiredCamPos.set(
           smoothPointer.x * 0.32,
           2.58 + smoothPointer.y * 0.12,
           overviewZ
         );
-        desiredCamTarget.set(smoothPointer.x * 0.12, 2.38, 0);
+        desiredCamTarget.set(smoothPointer.x * 0.12, 2.55, 0);
       }
 
       const camLerp = 1 - Math.exp(-dt * 5.2);
@@ -569,6 +666,9 @@ export default function PuppetTheatreCanvas({
         ? activeRigs.find((r) => r.encounter.characterKey === focusKey) ?? null
         : null;
 
+      const invitationElapsed = invitationStartedAt > 0 ? now - invitationStartedAt : Infinity;
+      const isInviting =
+        !activeCharKey && !focusRig && curtainPhase === "open" && invitationElapsed < 2600;
       if (focusRig && curtainClosedAmt < 0.35) {
         spotTargetGoal.set(
           focusRig.encounter.stagePos[0],
@@ -577,13 +677,20 @@ export default function PuppetTheatreCanvas({
         );
         followSpotTarget.position.lerp(spotTargetGoal, 1 - Math.exp(-dt * 9));
         followSpot.intensity += (4.8 - followSpot.intensity) * (1 - Math.exp(-dt * 7));
+      } else if (isInviting) {
+        const sweep = easeInOutCubic(Math.min(1, invitationElapsed / 2400));
+        spotTargetGoal.set(THREE.MathUtils.lerp(-3.8, 3.8, sweep), 1.55, 0.1);
+        followSpotTarget.position.lerp(spotTargetGoal, 1 - Math.exp(-dt * 5));
+        followSpot.intensity += (2.25 - followSpot.intensity) * (1 - Math.exp(-dt * 5));
       } else {
         followSpot.intensity += (0 - followSpot.intensity) * (1 - Math.exp(-dt * 6));
       }
+      dustMotes.rotation.y = Math.sin(t * 0.09) * 0.055;
+      dustMotes.position.y = Math.sin(t * 0.23) * 0.035;
+      dustMaterial.opacity = 0.09 + Math.min(0.16, followSpot.intensity * 0.025);
 
-      // Gentle footlight warmth flicker
       footLights.forEach((fl, i) => {
-        fl.intensity = 2.35 + Math.sin(t * 4.2 + i * 2.1) * 0.14;
+        fl.intensity = 2.9 + Math.sin(t * 4.2 + i * 2.1) * 0.14;
       });
 
       // === Animate Stage Props (flickering lamps, hanging lanterns, scales, snow) ===
@@ -603,7 +710,8 @@ export default function PuppetTheatreCanvas({
           ) as THREE.BufferAttribute;
           const vel = activeStage.snowPoints.velocities;
           for (let i = 0; i < attr.count; i++) {
-            let x = attr.getX(i) + vel[i * 3] * dt + Math.sin(t + i) * 0.06 * dt;
+            const gust = Math.sin(t * 0.72) * 0.2 + Math.sin(t * 1.83 + 0.7) * 0.09;
+            let x = attr.getX(i) + (vel[i * 3] + gust) * dt + Math.sin(t + i) * 0.06 * dt;
             let y = attr.getY(i) + vel[i * 3 + 1] * dt;
             const z = attr.getZ(i) + vel[i * 3 + 2] * dt;
             if (y < 0.05) {
@@ -621,7 +729,7 @@ export default function PuppetTheatreCanvas({
       const viewportW = renderer.domElement.clientWidth;
       const viewportH = renderer.domElement.clientHeight;
 
-      for (const rig of activeRigs) {
+      for (const [rigIndex, rig] of activeRigs.entries()) {
         const key = rig.encounter.characterKey;
         const isSelected = activeCharKey === key;
         const isHovered =
@@ -719,7 +827,20 @@ export default function PuppetTheatreCanvas({
           projVec.project(camera);
           const screenX = (projVec.x * 0.5 + 0.5) * viewportW;
           const screenY = (-projVec.y * 0.5 + 0.5) * viewportH;
-          btn.style.transform = `translate3d(${screenX.toFixed(1)}px, ${Math.min(screenY - 14, viewportH - 118).toFixed(1)}px, 0) translate(-50%, -100%)`;
+          const halfPlate = Math.max(42, btn.offsetWidth * 0.5);
+          const clampedX = viewportW <= halfPlate * 2
+            ? viewportW * 0.5
+            : THREE.MathUtils.clamp(screenX, halfPlate + 6, viewportW - halfPlate - 6);
+          const invitationBob = invitationElapsed < 2600
+            ? Math.sin(invitationElapsed * 0.009 + rigIndex * 0.8) * 6 * (1 - invitationElapsed / 2600)
+            : 0;
+          const clampedY = THREE.MathUtils.clamp(
+            screenY - 14 + invitationBob,
+            82,
+            Math.max(92, viewportH - 108)
+          );
+          const cardTilt = [-0.45, 0.35, -0.25, 0.5][rigIndex % 4];
+          btn.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -100%) rotate(${cardTilt}deg)`;
         }
       }
 
@@ -741,6 +862,11 @@ export default function PuppetTheatreCanvas({
       mahoganyTex.dispose();
       velvetTex.dispose();
       crestTex.dispose();
+      dustGeometry.dispose();
+      dustMaterial.dispose();
+      giltTex.dispose();
+      fringeTex.dispose();
+      particleTex.dispose();
       curtainGeom.dispose();
       valanceGeom.dispose();
       renderer.dispose();
@@ -793,28 +919,12 @@ export default function PuppetTheatreCanvas({
                 }
                 setHoveredKey((prev) => (prev === enc.characterKey ? null : prev));
               }}
-              className={`pointer-events-auto absolute left-0 top-0 group flex flex-col items-center rounded-md border px-3 py-1.5 text-center shadow-[0_8px_24px_rgba(0,0,0,0.72)] backdrop-blur-md transition-[border-color,background-color,box-shadow] duration-200 ${
-                isHovered
-                  ? "border-[#e5be6d] bg-[#2a120f]/95 shadow-[0_0_24px_rgba(229,190,109,0.34)]"
-                  : "border-[#b58b46]/55 bg-[#180a09]/88 hover:border-[#e5be6d]"
-              }`}
+              className={`calling-card pointer-events-auto ${isHovered ? "calling-card--hovered" : ""}`}
               style={{ willChange: "transform" }}
             >
-              <span className="font-display text-[17px] font-semibold leading-tight tracking-wide text-[#faf0dc]">
-                {enc.displayName}
-              </span>
-              <span className="mt-0.5 text-[11px] font-normal leading-tight text-[#d7be94]/90">
-                {enc.placeCue}
-              </span>
-              <span
-                className={`mt-1 text-[10px] font-medium uppercase tracking-[0.16em] transition-all duration-200 ${
-                  isHovered
-                    ? "max-h-5 opacity-100 text-[#f3cf7a]"
-                    : "max-h-0 overflow-hidden opacity-0 text-[#f3cf7a]"
-                }`}
-              >
-                Speak →
-              </span>
+              <span className="calling-card__name">{enc.displayName}</span>
+              <span className="calling-card__place">{enc.placeCue}</span>
+              <span className="calling-card__speak">Speak →</span>
             </button>
           );
         })}
@@ -823,14 +933,15 @@ export default function PuppetTheatreCanvas({
       {/* Brief Gilded Intermission Crest While Velvet Curtains Swap Acts */}
       {intermissionAct && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
-          <div className="rounded-lg border border-[#d6aa55]/70 bg-[#1a090a]/92 px-8 py-5 text-center shadow-[0_20px_60px_rgba(0,0,0,0.85)] backdrop-blur-sm">
-            <div className="font-display text-xs uppercase tracking-[0.3em] text-[#e5be6d]">
+          <div className="intermission-card">
+            <div className="font-display text-3xl italic text-[#8b2d29] sm:text-4xl">
               {intermissionAct.numeral}
             </div>
-            <div className="mt-1 font-display text-2xl font-semibold tracking-wide text-[#fdf3df] sm:text-3xl">
+            <div className="intermission-card__rule" aria-hidden="true">❧</div>
+            <div className="font-display text-2xl font-semibold tracking-[0.055em] text-[#3c2819] sm:text-3xl">
               {intermissionAct.title}
             </div>
-            <div className="mt-1 font-serif-book text-sm italic text-[#d5bc92]">
+            <div className="mt-2 font-serif-book text-sm italic text-[#765638]">
               {intermissionAct.timeLabel}
             </div>
           </div>

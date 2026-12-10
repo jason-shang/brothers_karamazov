@@ -3,9 +3,12 @@ import type { CharacterEncounter, SceneId } from "./storyData";
 import {
   createBackdropTexture,
   createCameoFaceTexture,
+  createCarvedWoodTexture,
   createCheckeredClothTexture,
+  createFabricTexture,
   createStageFlatTexture,
   createStageWingTexture,
+  createTarnishedGiltTexture,
 } from "./theatreTextures";
 
 export interface MarionetteRig {
@@ -43,34 +46,81 @@ export interface ActStageHandle {
 }
 
 const woodDarkMat = new THREE.MeshStandardMaterial({
-  color: 0x3b2013,
-  roughness: 0.62,
-  metalness: 0.08,
+  color: 0x5a3824,
+  roughness: 0.82,
+  metalness: 0,
 });
 
 const woodWarmMat = new THREE.MeshStandardMaterial({
-  color: 0x6f4324,
-  roughness: 0.52,
-  metalness: 0.1,
+  color: 0x8b5c35,
+  roughness: 0.78,
+  metalness: 0,
 });
 
 const porcelainSkinMat = new THREE.MeshStandardMaterial({
   color: 0xe6cdb2,
-  roughness: 0.42,
-  metalness: 0.04,
+  roughness: 0.76,
+  metalness: 0,
 });
 
 const brassMat = new THREE.MeshStandardMaterial({
   color: 0xd9aa4c,
-  roughness: 0.3,
-  metalness: 0.82,
+  roughness: 0.52,
+  metalness: 0.58,
 });
 
 const bootMat = new THREE.MeshStandardMaterial({
   color: 0x1a110e,
-  roughness: 0.38,
-  metalness: 0.18,
+  roughness: 0.79,
+  metalness: 0,
 });
+
+let carvedWoodTexture: THREE.CanvasTexture | null = null;
+let tarnishedGiltTexture: THREE.CanvasTexture | null = null;
+const fabricTextureCache = new Map<string, THREE.CanvasTexture>();
+
+function ensureHandcraftedMaterials() {
+  if (!carvedWoodTexture) {
+    carvedWoodTexture = createCarvedWoodTexture();
+    for (const material of [woodDarkMat, woodWarmMat]) {
+      material.map = carvedWoodTexture;
+      material.needsUpdate = true;
+    }
+  }
+  if (!tarnishedGiltTexture) {
+    tarnishedGiltTexture = createTarnishedGiltTexture();
+    brassMat.map = tarnishedGiltTexture;
+    brassMat.color.set(0xe8cc8b);
+    brassMat.needsUpdate = true;
+  }
+}
+
+function getFabricTexture(silhouette: string, baseColor: string, accentColor: string) {
+  const key = `${silhouette}:${baseColor}:${accentColor}`;
+  let texture = fabricTextureCache.get(key);
+  if (!texture) {
+    texture = createFabricTexture(silhouette, baseColor, accentColor);
+    fabricTextureCache.set(key, texture);
+  }
+  return texture;
+}
+
+function handCarveGeometry(geometry: THREE.BufferGeometry, seed: number) {
+  if (geometry.type !== "SphereGeometry" && geometry.type !== "CylinderGeometry") return;
+  const positions = geometry.getAttribute("position") as THREE.BufferAttribute;
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const y = positions.getY(i);
+    const z = positions.getZ(i);
+    const noise =
+      Math.sin(x * 37.1 + y * 19.7 + seed) *
+      Math.cos(z * 29.3 - y * 13.9 + seed * 0.37) *
+      0.0038;
+    positions.setXYZ(i, x * (1 + noise), y + noise * 0.45, z * (1 + noise));
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+}
 
 function createMarker(parent: THREE.Object3D, x: number, y: number, z: number): THREE.Object3D {
   const m = new THREE.Object3D();
@@ -84,6 +134,7 @@ export function createMarionettePuppet(
   index: number
 ): MarionetteRig {
   const { costume, stagePos, facingY, avatar, characterKey } = encounter;
+  ensureHandcraftedMaterials();
   const scale = costume.heightScale ?? 1.0;
 
   const root = new THREE.Group();
@@ -126,28 +177,32 @@ export function createMarionettePuppet(
   root.add(bodyPivot);
 
   const primaryMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(costume.primaryColor),
-    map: characterKey === "Ivan's Devil" ? createCheckeredClothTexture() : null,
-    roughness: 0.72,
-    metalness: 0.08,
+    color: 0xffffff,
+    map: characterKey === "Ivan's Devil"
+      ? createCheckeredClothTexture()
+      : getFabricTexture(costume.silhouette, costume.primaryColor, costume.trimColor),
+    roughness: 0.91,
+    metalness: 0,
   });
 
   const secondaryMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(costume.secondaryColor),
-    roughness: 0.78,
-    metalness: 0.06,
+    color: 0xffffff,
+    map: getFabricTexture(costume.silhouette, costume.secondaryColor, costume.trimColor),
+    roughness: 0.92,
+    metalness: 0,
   });
 
   const trimMat = new THREE.MeshStandardMaterial({
     color: new THREE.Color(costume.trimColor),
-    roughness: 0.36,
-    metalness: 0.68,
+    roughness: 0.84,
+    metalness: 0,
   });
 
   const collarMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(costume.collarColor),
-    roughness: 0.65,
-    metalness: 0.04,
+    color: 0xffffff,
+    map: getFabricTexture("collar", costume.collarColor, costume.trimColor),
+    roughness: 0.9,
+    metalness: 0,
   });
 
   // Articulated legs + wooden marionette boots
@@ -224,9 +279,32 @@ export function createMarionettePuppet(
 
   // Brass buttons down front
   for (let b = 0; b < 3; b++) {
-    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), trimMat);
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), brassMat);
     btn.position.set(0, 0.44 - b * 0.11, 0.245);
     torsoGroup.add(btn);
+  }
+
+  if (["coat", "tunic", "vest", "robe"].includes(costume.silhouette)) {
+    for (const side of [-1, 1]) {
+      const lapelShape = new THREE.Shape();
+      lapelShape.moveTo(side * 0.025, 0.68);
+      lapelShape.lineTo(side * 0.19, 0.61);
+      lapelShape.lineTo(side * 0.075, 0.27);
+      lapelShape.closePath();
+      const lapel = new THREE.Mesh(
+        new THREE.ShapeGeometry(lapelShape),
+        new THREE.MeshStandardMaterial({
+          color: new THREE.Color(costume.trimColor),
+          roughness: 0.9,
+          metalness: 0,
+          transparent: true,
+          opacity: costume.silhouette === "tunic" ? 0.62 : 0.3,
+          side: THREE.DoubleSide,
+        })
+      );
+      lapel.position.z = 0.265;
+      torsoGroup.add(lapel);
+    }
   }
 
   // Signature costume details
@@ -323,10 +401,12 @@ export function createMarionettePuppet(
   const cameoTex = createCameoFaceTexture(avatar);
   const cameoMat = new THREE.MeshStandardMaterial({
     map: cameoTex,
-    roughness: 0.44,
-    metalness: 0.05,
+    transparent: true,
+    alphaTest: 0.025,
+    roughness: 0.82,
+    metalness: 0,
     emissive: new THREE.Color(0x2a1c12),
-    emissiveIntensity: 0.24,
+    emissiveIntensity: 0.09,
   });
   const facePlate = new THREE.Mesh(new THREE.CircleGeometry(0.258, 28), cameoMat);
   facePlate.scale.set(0.92, 1.05, 1);
@@ -348,7 +428,6 @@ export function createMarionettePuppet(
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.26, 0.3, 16), primaryMat);
     cap.position.set(0, 0.28, -0.02);
     const veil = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.44, 16, 1, true, Math.PI * 0.2, Math.PI * 1.6), primaryMat);
-    veil.rotation.y = Math.PI;
     veil.position.set(0, 0.02, -0.04);
     headGroup.add(cap, veil);
   } else if (costume.headgear === "bowlerHat") {
@@ -437,9 +516,13 @@ export function createMarionettePuppet(
   // Foot anchor for crisp 2D HTML nameplate projection
   const footMarker = createMarker(root, 0, -0.06, 0.38);
 
-  // Mark every child mesh with characterKey so any raycast hit finds this puppet
   root.traverse((obj) => {
     obj.userData.characterKey = characterKey;
+    if (obj instanceof THREE.Mesh && obj !== hitMesh) {
+      handCarveGeometry(obj.geometry, index * 11 + characterKey.length);
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+    }
   });
 
   return {
@@ -503,6 +586,7 @@ function makePaintedFlat(
 }
 
 export function buildActStageSet(sceneId: SceneId): ActStageHandle {
+  ensureHandcraftedMaterials();
   const group = new THREE.Group();
   const flickerLights: ActStageHandle["flickerLights"] = [];
   const swayingProps: ActStageHandle["swayingProps"] = [];
@@ -791,22 +875,45 @@ export function buildActStageSet(sceneId: SceneId): ActStageHandle {
     const count = 240;
     const snowPositions = new Float32Array(count * 3);
     const snowVel = new Float32Array(count * 3);
+    const flakeSizes = new Float32Array(count);
+    const flakeOpacities = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       snowPositions[i * 3] = (Math.random() - 0.5) * 10.8;
       snowPositions[i * 3 + 1] = Math.random() * 5.2;
       snowPositions[i * 3 + 2] = -2.4 + Math.random() * 3.4;
       snowVel[i * 3] = -0.18 - Math.random() * 0.22;
-      snowVel[i * 3 + 1] = -0.55 - Math.random() * 0.55;
+      snowVel[i * 3 + 1] = -0.42 - Math.random() * 0.72;
       snowVel[i * 3 + 2] = (Math.random() - 0.5) * 0.08;
+      flakeSizes[i] = 0.045 + Math.pow(Math.random(), 1.7) * 0.12;
+      flakeOpacities[i] = 0.28 + Math.random() * 0.64;
     }
     const snowGeom = track(new THREE.BufferGeometry());
     snowGeom.setAttribute("position", new THREE.BufferAttribute(snowPositions, 3));
+    snowGeom.setAttribute("flakeSize", new THREE.BufferAttribute(flakeSizes, 1));
+    snowGeom.setAttribute("flakeOpacity", new THREE.BufferAttribute(flakeOpacities, 1));
     const snowMat = track(
-      new THREE.PointsMaterial({
-        color: 0xddeeff,
-        size: 0.065,
+      new THREE.ShaderMaterial({
         transparent: true,
-        opacity: 0.76,
+        depthWrite: false,
+        vertexShader: `
+          attribute float flakeSize;
+          attribute float flakeOpacity;
+          varying float vOpacity;
+          void main() {
+            vOpacity = flakeOpacity;
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = flakeSize * (620.0 / max(1.0, -mvPosition.z));
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          varying float vOpacity;
+          void main() {
+            float distanceFromCenter = distance(gl_PointCoord, vec2(0.5));
+            float softEdge = 1.0 - smoothstep(0.12, 0.5, distanceFromCenter);
+            gl_FragColor = vec4(0.86, 0.93, 1.0, softEdge * vOpacity);
+          }
+        `,
       })
     );
     const snowPoints = new THREE.Points(snowGeom, snowMat);
