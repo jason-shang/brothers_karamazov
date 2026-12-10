@@ -507,6 +507,320 @@ export function createLeatherCoverTexture(): THREE.CanvasTexture {
 
   return finalizeTexture(canvas);
 }
+// Artisanal 19th-century gold-tooled Morocco leather front cover ("The Brothers Karamazov")
+export function createFrontBookCoverTexture(): THREE.CanvasTexture {
+  const { canvas, ctx } = makeCanvas(1024, 1280);
+
+  // Rich aged oxblood-mahogany Moroccan leather base with warm candlelight vignette
+  const baseGrad = ctx.createRadialGradient(470, 520, 60, 512, 640, 820);
+  baseGrad.addColorStop(0, "#5a1f16");
+  baseGrad.addColorStop(0.42, "#3f140e");
+  baseGrad.addColorStop(0.78, "#290c08");
+  baseGrad.addColorStop(1, "#180604");
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, 1024, 1280);
+
+  // Spine hinge crease & subtle raised spine shadow along left edge
+  const spineShadow = ctx.createLinearGradient(0, 0, 115, 0);
+  spineShadow.addColorStop(0, "rgba(8, 2, 1, 0.72)");
+  spineShadow.addColorStop(0.32, "rgba(25, 8, 5, 0.35)");
+  spineShadow.addColorStop(0.55, "rgba(255, 205, 130, 0.06)");
+  spineShadow.addColorStop(0.68, "rgba(10, 3, 1, 0.22)");
+  spineShadow.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = spineShadow;
+  ctx.fillRect(0, 0, 115, 1280);
+
+  // Tactile Moroccan leather pebble grain & subtle antique patina
+  for (let i = 0; i < 6500; i++) {
+    const x = hash01(i * 5.7 + 1.1) * 1024;
+    const y = hash01(i * 11.3 + 2.3) * 1280;
+    const sz = 1.6 + hash01(i * 3.1) * 2.2;
+    ctx.fillStyle =
+      i % 3 === 0
+        ? "rgba(255, 212, 156, 0.036)"
+        : "rgba(6, 2, 1, 0.12)";
+    ctx.fillRect(x, y, sz, sz);
+  }
+
+  // Blind-tooled recessed bevel frame
+  ctx.strokeStyle = "rgba(10, 3, 2, 0.55)";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(72, 62, 888, 1156);
+
+  // Tarnished gold-leaf outer & inner borders
+  const goldGrad = ctx.createLinearGradient(80, 60, 940, 1220);
+  goldGrad.addColorStop(0, "#ebd08c");
+  goldGrad.addColorStop(0.35, "#cfa04d");
+  goldGrad.addColorStop(0.65, "#f0d38c");
+  goldGrad.addColorStop(1, "#a77730");
+
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(86, 76, 860, 1128);
+
+  ctx.strokeStyle = "rgba(222, 179, 98, 0.65)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(104, 94, 824, 1092);
+
+  // Delicate Russian corner filigree flourishes inside the inner gilt frame
+  const drawCornerFlourish = (cx: number, cy: number, sx: number, sy: number) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(sx, sy);
+    ctx.strokeStyle = goldGrad;
+    ctx.fillStyle = "#e6c478";
+    ctx.lineWidth = 2.4;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 88);
+    ctx.quadraticCurveTo(8, 14, 88, 0);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 56);
+    ctx.bezierCurveTo(24, 52, 52, 24, 56, 0);
+    ctx.stroke();
+
+    // Small gilt diamond & trefoil rosette at corner
+    ctx.beginPath();
+    ctx.moveTo(24, 14);
+    ctx.lineTo(34, 24);
+    ctx.lineTo(24, 34);
+    ctx.lineTo(14, 24);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(64, 18, 3.2, 0, Math.PI * 2);
+    ctx.arc(18, 64, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  drawCornerFlourish(108, 98, 1, 1);
+  drawCornerFlourish(924, 98, -1, 1);
+  drawCornerFlourish(108, 1182, 1, -1);
+  drawCornerFlourish(924, 1182, -1, -1);
+
+  const cx = 520; // Slightly right of geometric center to account for left spine crease
+
+  // Top Cyrillic author header
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(236, 200, 126, 0.85)";
+  ctx.font = '500 24px Georgia, "Times New Roman", serif';
+  ctx.fillText("Ф. М. ДОСТОЕВСКИЙ", cx, 198);
+
+  // Fine gilt ornamental rule under Cyrillic header
+  ctx.strokeStyle = "rgba(218, 174, 92, 0.6)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(cx - 180, 224);
+  ctx.lineTo(cx - 22, 224);
+  ctx.moveTo(cx + 22, 224);
+  ctx.lineTo(cx + 180, 224);
+  ctx.stroke();
+  ctx.fillStyle = "#e6c478";
+  ctx.beginPath();
+  ctx.moveTo(cx, 216);
+  ctx.lineTo(cx + 9, 224);
+  ctx.lineTo(cx, 232);
+  ctx.lineTo(cx - 9, 224);
+  ctx.closePath();
+  ctx.fill();
+
+  // Main Gold-Stamped Title: THE BROTHERS KARAMAZOV
+  const drawStampedText = (
+    label: string,
+    y: number,
+    font: string,
+    color: string | CanvasGradient = goldGrad
+  ) => {
+    ctx.font = font;
+    // Recessed blind-stamp shadow
+    ctx.fillStyle = "rgba(10, 3, 2, 0.72)";
+    ctx.fillText(label, cx + 2, y + 3);
+    // Gold-leaf face
+    ctx.fillStyle = color;
+    ctx.fillText(label, cx, y);
+  };
+
+  drawStampedText("THE BROTHERS", 346, '700 66px Georgia, "Times New Roman", serif');
+  drawStampedText("KARAMAZOV", 436, '700 84px Georgia, "Times New Roman", serif');
+
+  // Ornamental gold leaf cartouche & stylized Russian onion-dome / arch emblem in center
+  const my = 676;
+  ctx.save();
+  ctx.translate(cx, my);
+
+  // Outer double lozenge / oval medallion
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 148, 168, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(228, 186, 102, 0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 132, 152, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Cardinal gilt diamonds around medallion
+  ctx.fillStyle = "#ebd08c";
+  for (const [dx, dy] of [
+    [0, -168],
+    [0, 168],
+    [-148, 0],
+    [148, 0],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(dx, dy - 10);
+    ctx.lineTo(dx + 10, dy);
+    ctx.lineTo(dx, dy + 10);
+    ctx.lineTo(dx - 10, dy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Stylized Russian cathedral arch & three onion domes engraved in hairline gold leaf
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 2.6;
+  // Base plinth lines
+  ctx.beginPath();
+  ctx.moveTo(-78, 86);
+  ctx.lineTo(78, 86);
+  ctx.moveTo(-66, 96);
+  ctx.lineTo(66, 96);
+  ctx.stroke();
+
+  // Center ogee arch
+  ctx.beginPath();
+  ctx.moveTo(-48, 86);
+  ctx.lineTo(-48, 12);
+  ctx.quadraticCurveTo(-48, -28, 0, -44);
+  ctx.quadraticCurveTo(48, -28, 48, 12);
+  ctx.lineTo(48, 86);
+  ctx.stroke();
+
+  // Inner slender lancet arch
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-24, 86);
+  ctx.lineTo(-24, 24);
+  ctx.quadraticCurveTo(-24, -4, 0, -16);
+  ctx.quadraticCurveTo(24, -4, 24, 24);
+  ctx.lineTo(24, 86);
+  ctx.stroke();
+
+  // Helper for gold-leaf onion dome + cross
+  const drawEngravedDome = (dx: number, baseY: number, r: number, h: number) => {
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(dx - r * 0.65, baseY);
+    ctx.bezierCurveTo(dx - r * 1.15, baseY - h * 0.42, dx - r * 0.35, baseY - h * 0.78, dx, baseY - h);
+    ctx.bezierCurveTo(dx + r * 0.35, baseY - h * 0.78, dx + r * 1.15, baseY - h * 0.42, dx + r * 0.65, baseY);
+    ctx.closePath();
+    ctx.stroke();
+    // Slender cross
+    ctx.beginPath();
+    ctx.moveTo(dx, baseY - h);
+    ctx.lineTo(dx, baseY - h - 24);
+    ctx.moveTo(dx - 8, baseY - h - 14);
+    ctx.lineTo(dx + 8, baseY - h - 14);
+    ctx.stroke();
+  };
+
+  drawEngravedDome(0, -44, 30, 56);
+  drawEngravedDome(-56, -8, 18, 36);
+  drawEngravedDome(56, -8, 18, 36);
+
+  // Subtle star dots in the upper medallion sky
+  ctx.fillStyle = "#f2da96";
+  for (const [sx, sy, sr] of [
+    [-68, -74, 2.2],
+    [68, -74, 2.2],
+    [-38, -104, 1.8],
+    [38, -104, 1.8],
+    [0, -132, 2.5],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Author Name in spaced antique caps
+  drawStampedText(
+    "FYODOR DOSTOYEVSKY",
+    952,
+    '600 32px Georgia, "Times New Roman", serif',
+    "#e8c67c"
+  );
+
+  // Russian subtitle & Skotoprigonyevsk colophon
+  ctx.strokeStyle = "rgba(218, 174, 92, 0.55)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 190, 992);
+  ctx.lineTo(cx + 190, 992);
+  ctx.stroke();
+
+  ctx.fillStyle = "rgba(232, 198, 130, 0.82)";
+  ctx.font = 'italic 22px Georgia, "Times New Roman", serif';
+  ctx.fillText("Translated by Constance Garnett", cx, 1040);
+
+  ctx.fillStyle = "rgba(214, 174, 104, 0.72)";
+  ctx.font = '500 18px Georgia, "Times New Roman", serif';
+  ctx.fillText("БРАТЬЯ КАРАМАЗОВЫ  ·  SKOTOPRIGONYEVSK", cx, 1126);
+
+  return finalizeTexture(canvas);
+}
+
+// Rounded antique leather spine with five raised gilt-tooled bands
+export function createBookSpineTexture(): THREE.CanvasTexture {
+  const { canvas, ctx } = makeCanvas(256, 1024);
+
+  const grad = ctx.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0, "#190604");
+  grad.addColorStop(0.28, "#3e140e");
+  grad.addColorStop(0.55, "#4d1a12");
+  grad.addColorStop(0.82, "#2d0d09");
+  grad.addColorStop(1, "#140503");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 1024);
+
+  // Leather grain
+  for (let i = 0; i < 1600; i++) {
+    const x = hash01(i * 4.3) * 256;
+    const y = hash01(i * 9.7) * 1024;
+    ctx.fillStyle = i % 2 === 0 ? "rgba(255, 215, 165, 0.035)" : "rgba(0, 0, 0, 0.14)";
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  // Five raised horizontal spine bands with gold fillet tooling
+  const bands = [110, 290, 512, 734, 914];
+  for (const by of bands) {
+    const bg = ctx.createLinearGradient(0, by - 16, 0, by + 16);
+    bg.addColorStop(0, "rgba(8, 2, 1, 0.65)");
+    bg.addColorStop(0.35, "rgba(110, 42, 28, 0.6)");
+    bg.addColorStop(0.5, "rgba(232, 192, 112, 0.55)");
+    bg.addColorStop(0.75, "rgba(38, 12, 8, 0.7)");
+    bg.addColorStop(1, "rgba(8, 2, 1, 0.65)");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, by - 14, 256, 28);
+
+    ctx.strokeStyle = "#d9af5e";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(16, by - 18);
+    ctx.lineTo(240, by - 18);
+    ctx.moveTo(16, by + 18);
+    ctx.lineTo(240, by + 18);
+    ctx.stroke();
+  }
+
+  return finalizeTexture(canvas);
+}
 
 // Finely striated stacked paper leaves edge texture (replaces flat yellow BoxGeometry blocks!)
 export function createStackedPagesEdgeTexture(): THREE.CanvasTexture {

@@ -12,11 +12,13 @@ import {
 import {
   createBirchTreeLayerTexture,
   createBookPageTexture,
+  createBookSpineTexture,
   createCameoPortraitTexture,
   createCandleFlameTexture,
   createCourthouseColonnadeTexture,
   createCourtroomBackdropTexture,
   createFiligreeCarriageTexture,
+  createFrontBookCoverTexture,
   createGarretArchTexture,
   createLeatherCoverTexture,
   createMetropolisTavernArchTexture,
@@ -40,6 +42,8 @@ export interface RibbonQuoteData {
 }
 
 interface KirigamiBookCanvasProps {
+  isBookOpen: boolean;
+  onOpenBook: () => void;
   scene: SceneId;
   activeCharacter: CharacterEncounter | null;
   onSelectCharacter: (encounter: CharacterEncounter) => void;
@@ -71,10 +75,12 @@ interface ActSceneBundle {
   }[];
 }
 
-// Wall-clock page-turn choreography durations (smooth ~1s total at any framerate)
+// Wall-clock page-turn & book-opening choreography durations (framerate-independent)
 const FOLD_MS = 260;
 const TURN_MS = 340;
 const UNFOLD_MS = 380;
+const BOOK_OPEN_MS = 1350;
+const BOOK_CLOSE_MS = 900;
 
 function createCurvedPageGeometry(
   width: number,
@@ -150,6 +156,8 @@ function pageSurfaceY(worldX: number): number {
 }
 
 export default function KirigamiBookCanvas({
+  isBookOpen,
+  onOpenBook,
   scene,
   activeCharacter,
   onSelectCharacter,
@@ -162,11 +170,26 @@ export default function KirigamiBookCanvas({
 
   // Refs synced with latest React props so the animation loop never tears down WebGL
   const sceneRef = useRef<SceneId>(scene);
+  const isBookOpenRef = useRef<boolean>(isBookOpen);
+  const bookOpenAnimRef = useRef<{
+    from: number;
+    to: number;
+    value: number;
+    startMs: number;
+    durationMs: number;
+  }>({
+    from: isBookOpen ? 1 : 0,
+    to: isBookOpen ? 1 : 0,
+    value: isBookOpen ? 1 : 0,
+    startMs: 0,
+    durationMs: BOOK_OPEN_MS,
+  });
+  const hoveredBookRef = useRef<boolean>(false);
   const activeCharRef = useRef<CharacterEncounter | null>(activeCharacter);
   const hoveredIdRef = useRef<string | null>(null);
   const onSelectRef = useRef(onSelectCharacter);
+  const onOpenBookRef = useRef(onOpenBook);
 
-  // Start Act I ALREADY unfolded on frame 1 (phase: "idle") so every character is immediately clickable!
   const turnStateRef = useRef<{
     currentScene: SceneId;
     targetScene: SceneId;
@@ -186,6 +209,24 @@ export default function KirigamiBookCanvas({
   useEffect(() => {
     onSelectRef.current = onSelectCharacter;
   }, [onSelectCharacter]);
+
+  useEffect(() => {
+    onOpenBookRef.current = onOpenBook;
+  }, [onOpenBook]);
+
+  useEffect(() => {
+    if (isBookOpenRef.current !== isBookOpen) {
+      isBookOpenRef.current = isBookOpen;
+      const anim = bookOpenAnimRef.current;
+      anim.from = anim.value;
+      anim.to = isBookOpen ? 1 : 0;
+      anim.startMs = performance.now();
+      anim.durationMs = isBookOpen ? BOOK_OPEN_MS : BOOK_CLOSE_MS;
+      if (!isBookOpen) {
+        hoveredIdRef.current = null;
+      }
+    }
+  }, [isBookOpen]);
 
   useEffect(() => {
     activeCharRef.current = activeCharacter;
@@ -250,8 +291,16 @@ export default function KirigamiBookCanvas({
       0.1,
       60
     );
-    camera.position.set(0, 4.15, 7.65);
-    const currentLookAt = new THREE.Vector3(0, 1.04, 0.08);
+    if (isBookOpenRef.current) {
+      camera.position.set(0, 4.15, 7.65);
+    } else {
+      camera.position.set(0.36, 5.55, 7.15);
+    }
+    const currentLookAt = new THREE.Vector3(
+      0,
+      isBookOpenRef.current ? 1.04 : 0.02,
+      isBookOpenRef.current ? 0.08 : 0.36
+    );
     camera.lookAt(currentLookAt);
 
     // ── Warm Museum Candlelight Rig ───────────────────────────────────────
@@ -326,27 +375,93 @@ export default function KirigamiBookCanvas({
     threeScene.add(bookGroup);
 
     const leatherTex = trackTex(createLeatherCoverTexture());
+    const frontCoverTex = trackTex(createFrontBookCoverTexture());
+    const spineTex = trackTex(createBookSpineTexture());
+
     const leatherMat = new THREE.MeshStandardMaterial({
       map: leatherTex,
       roughness: 0.76,
       metalness: 0.1,
     });
-    disposableMaterials.push(leatherMat);
+    const frontCoverTopMat = new THREE.MeshStandardMaterial({
+      map: frontCoverTex,
+      roughness: 0.56,
+      metalness: 0.2,
+    });
+    const closedSpineMat = new THREE.MeshStandardMaterial({
+      map: spineTex,
+      roughness: 0.62,
+      metalness: 0.18,
+    });
+    const coverBrassMat = new THREE.MeshStandardMaterial({
+      color: 0xc99c4c,
+      roughness: 0.36,
+      metalness: 0.78,
+    });
+    disposableMaterials.push(leatherMat, frontCoverTopMat, closedSpineMat, coverBrassMat);
 
-    // Left & right embossed Morocco leather covers
+    // Hinged Front Cover (becomes the open left cover once swung 180 deg around the spine!)
     const coverGeom = new THREE.BoxGeometry(4.56, 0.12, 5.64);
-    disposableGeometries.push(coverGeom);
-    const leftCover = new THREE.Mesh(coverGeom, leatherMat);
-    leftCover.position.set(-2.3, -0.06, 0);
-    leftCover.receiveShadow = true;
-    bookGroup.add(leftCover);
+    const cornerCapGeom = new THREE.BoxGeometry(0.42, 0.138, 0.42);
+    disposableGeometries.push(coverGeom, cornerCapGeom);
 
+    const frontCoverPivot = new THREE.Group();
+    frontCoverPivot.position.set(0, 0.46, 0);
+    bookGroup.add(frontCoverPivot);
+
+    const frontCoverMats = [
+      leatherMat,
+      leatherMat,
+      frontCoverTopMat, // +Y face: Gold-tooled "THE BROTHERS KARAMAZOV" front cover when closed
+      leatherMat,       // -Y face: Becomes upward-facing open left leather cover once rotated PI
+      leatherMat,
+      leatherMat,
+    ];
+    const frontCoverMesh = new THREE.Mesh(coverGeom, frontCoverMats);
+    frontCoverMesh.position.set(2.3, 0, 0);
+    frontCoverMesh.castShadow = true;
+    frontCoverMesh.receiveShadow = true;
+    frontCoverMesh.userData = { isClosedBook: true };
+    frontCoverPivot.add(frontCoverMesh);
+
+    // Antique brass corner protectors on the fore-edge corners of the front cover
+    const topRightCorner = new THREE.Mesh(cornerCapGeom, coverBrassMat);
+    topRightCorner.position.set(4.4, 0.002, -2.64);
+    topRightCorner.userData = { isClosedBook: true };
+    const bottomRightCorner = new THREE.Mesh(cornerCapGeom, coverBrassMat);
+    bottomRightCorner.position.set(4.4, 0.002, 2.64);
+    bottomRightCorner.userData = { isClosedBook: true };
+    frontCoverPivot.add(topRightCorner, bottomRightCorner);
+
+    // Back (Right) embossed Morocco leather cover resting on the walnut desk
     const rightCover = new THREE.Mesh(coverGeom, leatherMat);
     rightCover.position.set(2.3, -0.06, 0);
+    rightCover.castShadow = true;
     rightCover.receiveShadow = true;
+    rightCover.userData = { isClosedBook: true };
     bookGroup.add(rightCover);
 
-    // Recessed leather spine cradle seated strictly beneath the seamless V-gutter
+    // Thick rounded antique leather spine with raised gilt bands (visible while book is closed/opening)
+    const closedSpineGeom = new THREE.CylinderGeometry(
+      0.3,
+      0.3,
+      5.66,
+      20,
+      1,
+      false,
+      Math.PI,
+      Math.PI
+    );
+    closedSpineGeom.rotateX(Math.PI / 2);
+    disposableGeometries.push(closedSpineGeom);
+    const closedSpineMesh = new THREE.Mesh(closedSpineGeom, closedSpineMat);
+    closedSpineMesh.position.set(0.02, 0.2, 0);
+    closedSpineMesh.castShadow = true;
+    closedSpineMesh.receiveShadow = true;
+    closedSpineMesh.userData = { isClosedBook: true };
+    bookGroup.add(closedSpineMesh);
+
+    // Recessed open-book leather spine cradle seated strictly beneath the seamless V-gutter
     const spineGeom = new THREE.CylinderGeometry(
       0.18,
       0.18,
@@ -397,7 +512,17 @@ export default function KirigamiBookCanvas({
     rightBlock.position.set(2.14, 0.06, 0);
     rightBlock.castShadow = true;
     rightBlock.receiveShadow = true;
+    rightBlock.userData = { isClosedBook: true };
     bookGroup.add(rightBlock);
+
+    const closedBookHitTargets: THREE.Object3D[] = [
+      frontCoverMesh,
+      topRightCorner,
+      bottomRightCorner,
+      rightCover,
+      rightBlock,
+      closedSpineMesh,
+    ];
 
     // Notched-V-tail crimson silk bookmark ribbon draped over the front gutter onto the desk
     const ribbonBookmarkGeom = createNotchedRibbonGeometry(0.19, 1.48);
@@ -859,12 +984,12 @@ export default function KirigamiBookCanvas({
       }
     };
 
-    // Mount all Act bundles — active initial scene starts ALREADY unfolded on frame 1!
+    // Mount all Act bundles — kept folded inside when landing on the closed book
     (Object.keys(actBundles) as SceneId[]).forEach((id) => {
       const b = actBundles[id];
-      const isInitial = id === sceneRef.current;
-      b.root.visible = isInitial;
-      applyFold(b, isInitial ? 1 : 0);
+      const isInitialOpen = isBookOpenRef.current && id === sceneRef.current;
+      b.root.visible = isInitialOpen;
+      applyFold(b, isInitialOpen ? 1 : 0);
       bookGroup.add(b.root);
     });
 
@@ -905,6 +1030,9 @@ export default function KirigamiBookCanvas({
     const raycaster = new THREE.Raycaster();
 
     const canInteract = () => {
+      if (!isBookOpenRef.current || bookOpenAnimRef.current.value < 0.88) {
+        return false;
+      }
       const t = turnStateRef.current;
       return t.phase === "idle" || (t.phase === "unfolding" && t.progress >= 0.55);
     };
@@ -915,6 +1043,16 @@ export default function KirigamiBookCanvas({
       const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       pointerNdc.set(nx, ny);
       targetParallax.set(nx, ny);
+
+      // Closed-book landing hover: invite opening when pointer rests on the leather folio
+      if (!isBookOpenRef.current && bookOpenAnimRef.current.value < 0.15) {
+        raycaster.setFromCamera(pointerNdc, camera);
+        const bookHits = raycaster.intersectObjects(closedBookHitTargets, false);
+        hoveredBookRef.current = bookHits.length > 0;
+        renderer.domElement.style.cursor = hoveredBookRef.current ? "pointer" : "default";
+        return;
+      }
+      hoveredBookRef.current = false;
 
       const activeBundle = actBundles[turnStateRef.current.currentScene];
       if (activeBundle && canInteract()) {
@@ -938,15 +1076,28 @@ export default function KirigamiBookCanvas({
           }
           renderer.domElement.style.cursor = "default";
         }
+      } else {
+        renderer.domElement.style.cursor = "default";
       }
     };
 
     const handleClick = (e: MouseEvent) => {
-      if (!canInteract()) return;
       const rect = renderer.domElement.getBoundingClientRect();
       const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
+
+      // Clicking anywhere on the closed book opens it into Act I
+      if (!isBookOpenRef.current) {
+        const bookHits = raycaster.intersectObjects(closedBookHitTargets, false);
+        if (bookHits.length > 0) {
+          hoveredBookRef.current = false;
+          onOpenBookRef.current();
+        }
+        return;
+      }
+
+      if (!canInteract()) return;
       const activeBundle = actBundles[turnStateRef.current.currentScene];
       const meshes = activeBundle.characters.map((c) => c.standee);
       const hits = raycaster.intersectObjects(meshes, false);
@@ -986,9 +1137,93 @@ export default function KirigamiBookCanvas({
       prevMs = nowMs;
       const elapsed = (nowMs - startMs) / 1000;
 
+      // 0. Wall-clock Closed-to-Open Leather Book & Pop-Up Unfolding Choreography
+      const openAnim = bookOpenAnimRef.current;
+      if (openAnim.value !== openAnim.to) {
+        const rawT = Math.min(
+          1,
+          Math.max(0, (nowMs - openAnim.startMs) / Math.max(1, openAnim.durationMs))
+        );
+        // Smooth cubic ease-in-out
+        const eased =
+          rawT < 0.5
+            ? 4 * rawT * rawT * rawT
+            : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+        openAnim.value = THREE.MathUtils.lerp(openAnim.from, openAnim.to, eased);
+        if (rawT >= 1) {
+          openAnim.value = openAnim.to;
+        }
+      }
+
+      const openVal = openAnim.value;
+      const coverT = THREE.MathUtils.smoothstep(openVal, 0.0, 0.62);
+      const popT = THREE.MathUtils.smoothstep(openVal, 0.48, 1.0);
+
+      // Center the closed book on the desk (x = -2.28), gliding smoothly to x = 0 as it opens
+      bookGroup.position.x = THREE.MathUtils.lerp(-2.28, 0, coverT);
+      bookGroup.rotation.y = THREE.MathUtils.lerp(-0.09, 0, coverT);
+
+      // Gentle inviting cover lift on hover while closed
+      const hoverBreath =
+        !isBookOpenRef.current && openVal < 0.02
+          ? hoveredBookRef.current
+            ? 0.055 + Math.sin(elapsed * 3.0) * 0.008
+            : Math.sin(elapsed * 1.4) * 0.004
+          : 0;
+
+      // Swing hinged front cover from closed (0) -> flat open left cover (+PI)
+      frontCoverPivot.rotation.z = coverT * Math.PI + hoverBreath;
+      frontCoverPivot.position.y = THREE.MathUtils.lerp(0.46, -0.06, coverT);
+
+      // Rounded closed spine recedes smoothly into the open spine cradle
+      closedSpineMesh.visible = coverT < 0.68;
+      if (closedSpineMesh.visible) {
+        const spScale = 1 - THREE.MathUtils.smoothstep(coverT, 0.0, 0.68);
+        closedSpineMesh.scale.set(
+          Math.max(0.01, spScale),
+          Math.max(0.01, spScale),
+          1
+        );
+        closedSpineMesh.position.y = THREE.MathUtils.lerp(0.2, -0.06, coverT);
+      }
+      spineMesh.visible = coverT > 0.25;
+
+      // Page blocks: thick unified stack under closed cover -> split left & right blocks when open
+      rightBlock.scale.y = THREE.MathUtils.lerp(2.12, 1.0, coverT);
+      rightBlock.position.y = THREE.MathUtils.lerp(0.21, 0.06, coverT);
+
+      leftBlock.visible = coverT > 0.42;
+      if (leftBlock.visible) {
+        const lbT = THREE.MathUtils.smoothstep(coverT, 0.42, 1.0);
+        leftBlock.scale.y = Math.max(0.05, lbT);
+        leftBlock.position.y = THREE.MathUtils.lerp(0.01, 0.06, lbT);
+      }
+
+      // Printed parchment pages reveal seamlessly once the leather cover lifts
+      rightPageMesh.visible = coverT > 0.06;
+      rightPageMesh.position.y = THREE.MathUtils.lerp(0.39, 0.19, coverT);
+      leftPageMesh.visible = coverT > 0.56;
+      leftPageMesh.position.y = THREE.MathUtils.lerp(0.08, 0.19, THREE.MathUtils.smoothstep(coverT, 0.56, 1.0));
+
+      // Crimson silk ribbon peeks from bottom page edge when closed, glides to gutter when open
+      ribbonBookmark.position.set(
+        THREE.MathUtils.lerp(1.38, 0, coverT),
+        THREE.MathUtils.lerp(0.03, 0.12, coverT),
+        THREE.MathUtils.lerp(2.55, 2.38, coverT)
+      );
+
       // 1. Wall-clock page-turn & kirigami fold/unfold choreography
       const turn = turnStateRef.current;
       const activeBundle = actBundles[turn.currentScene];
+
+      if (openVal < 1) {
+        // Book opening/closing governs Act pop-up fold state cleanly
+        activeBundle.root.visible = popT > 0.01;
+        applyFold(activeBundle, popT);
+      } else if (turn.phase === "idle" && !activeBundle.root.visible) {
+        activeBundle.root.visible = true;
+        applyFold(activeBundle, 1);
+      }
 
       if (turn.phase === "folding") {
         turn.progress = Math.min(1, (nowMs - turn.phaseStartMs) / FOLD_MS);
@@ -1063,7 +1298,15 @@ export default function KirigamiBookCanvas({
       const activeChar = activeCharRef.current;
       const isWide = container.clientWidth >= 1024;
 
-      if (activeChar && activeChar.scene === turn.currentScene) {
+      if (!isBookOpenRef.current || openVal < 0.35) {
+        const aspectBoost = camera.aspect < 1.35 ? 1.1 : 0;
+        desiredCamPos.set(
+          0.36 + smoothParallax.x * 0.22,
+          5.55 + smoothParallax.y * 0.1 + aspectBoost * 0.35,
+          7.15 + aspectBoost
+        );
+        desiredLookAt.set(0, 0.02, 0.36);
+      } else if (activeChar && activeChar.scene === turn.currentScene) {
         if (isWide) {
           desiredCamPos.set(
             activeChar.cameraPos[0] + 0.42 + smoothParallax.x * 0.1,
@@ -1140,7 +1383,17 @@ export default function KirigamiBookCanvas({
         );
       }
 
-      if (highlightedChar && canInteract()) {
+      if (!isBookOpenRef.current && openVal < 0.2) {
+        focusSpot.position.lerp(
+          new THREE.Vector3(0.2 + smoothParallax.x * 0.6, 2.6, 0.8),
+          Math.min(1, dt * 4)
+        );
+        focusSpot.intensity = THREE.MathUtils.lerp(
+          focusSpot.intensity,
+          hoveredBookRef.current ? 4.4 : 2.5,
+          Math.min(1, dt * 5)
+        );
+      } else if (highlightedChar && canInteract()) {
         focusSpot.position.lerp(
           new THREE.Vector3(
             highlightedChar.encounter.worldPos[0],
@@ -1256,7 +1509,7 @@ export default function KirigamiBookCanvas({
       {/* Engraved Museum Gallery Bookplates anchored at the foot of each cameo */}
       <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
         {visibleCharacters.map((char) => {
-          const isHovered = hoveredId === char.id;
+          const isHovered = isBookOpen && hoveredId === char.id;
           return (
             <button
               key={char.id}
