@@ -4,44 +4,79 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 20 14.3% 4.1%;
+    --background: 14 38% 5%;
+    --foreground: 38 56% 90%;
 
-    --card: 0 0% 100%;
-    --card-foreground: 20 14.3% 4.1%;
+    --card: 12 36% 9%;
+    --card-foreground: 38 56% 90%;
 
-    --popover: 0 0% 100%;
-    --popover-foreground: 20 14.3% 4.1%;
+    --popover: 12 36% 9%;
+    --popover-foreground: 38 56% 90%;
 
-    --primary: 24 9.8% 10%;
-    --primary-foreground: 60 9.1% 97.8%;
+    --primary: 40 58% 60%;
+    --primary-foreground: 14 45% 8%;
 
-    --secondary: 60 4.8% 95.9%;
-    --secondary-foreground: 24 9.8% 10%;
+    --secondary: 356 46% 24%;
+    --secondary-foreground: 38 56% 92%;
 
-    --muted: 60 4.8% 95.9%;
-    --muted-foreground: 25 5.3% 44.7%;
+    --muted: 16 24% 16%;
+    --muted-foreground: 35 28% 68%;
 
-    --accent: 60 4.8% 95.9%;
-    --accent-foreground: 24 9.8% 10%;
+    --accent: 40 52% 48%;
+    --accent-foreground: 14 45% 8%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 60 9.1% 97.8%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 38 56% 94%;
 
-    --border: 20 5.9% 90%;
-    --input: 20 5.9% 90%;
-    --ring: 20 14.3% 4.1%;
+    --border: 36 36% 24%;
+    --input: 16 28% 15%;
+    --ring: 40 62% 58%;
 
     --radius: 0.5rem;
   }
-
 }
 
 @layer base {
   * {
     @apply border-border;
   }
+
+  html,
   body {
-    @apply bg-background text-foreground;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #0e0706;
+    color: #f5ead6;
   }
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.font-serif-book {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+.font-sans-ui {
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Custom warm brass scrollbar for theatre salon dialogue */
+.theatre-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.theatre-scroll::-webkit-scrollbar-track {
+  background: rgba(20, 10, 8, 0.55);
+}
+
+.theatre-scroll::-webkit-scrollbar-thumb {
+  background: rgba(196, 152, 82, 0.38);
+  border-radius: 9999px;
+}
+
+.theatre-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(218, 174, 98, 0.62);
 }

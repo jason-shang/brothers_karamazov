@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseURL, getSupabaseKey } from "@/lib/utils";
 
-const supabase = createClient(getSupabaseURL(), getSupabaseKey());
-
 export async function GET(req: Request) {
   const authHeader = req.headers.get("Authorization");
   const expected = `Bearer ${process.env.CRON_SECRET}`;
@@ -16,6 +14,8 @@ export async function GET(req: Request) {
   }
 
   try {
+    const supabase = createClient(getSupabaseURL(), getSupabaseKey());
+
     // keep Supabase project alive
     // combined read + write activity
     const { data, error } = await supabase
@@ -32,10 +32,7 @@ export async function GET(req: Request) {
       .select();
 
     // lightweight query
-    await supabase
-      .from("documents_v2")
-      .select("id")
-      .limit(1);
+    await supabase.from("documents_v2").select("id").limit(1);
 
     if (error) throw error;
 
@@ -43,11 +40,9 @@ export async function GET(req: Request) {
       ok: true,
       pinged: !!data?.length,
     });
-  } catch (err: any) {
-    console.error("Supabase cron ping failed:", err.message);
-    return NextResponse.json(
-      { ok: false, error: err.message },
-      { status: 500 }
-    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    console.error("Supabase cron ping failed:", message);
+    return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

@@ -1,311 +1,115 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import CustomTimeline from "@/components/customTimeline";
-import CharacterButton from "../components/characterButton";
+import React, { useCallback, useEffect, useState } from "react";
+import PuppetTheatreCanvas from "@/components/PuppetTheatreCanvas";
+import TheatreChatPanel from "@/components/TheatreChatPanel";
+import { ACTS, findEncounter, getActById, type SceneId } from "@/lib/storyData";
 
 export default function Home() {
-  const [scene, setScene] = useState("scene1");
-  const [character, setCharacter] = useState("");
-  const [backgroundImageUrl, setBackgroundImageUrl] = useState("");
-  const [buttonsOpacity, setButtonsOpacity] = useState(1); // New state for buttons opacity
+  const [sceneId, setSceneId] = useState<SceneId>("scene1");
+  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+
+  const activeAct = getActById(sceneId);
+  const activeEncounter = selectedCharacter
+    ? findEncounter(sceneId, selectedCharacter) ?? null
+    : null;
+
+  const handleSelectAct = useCallback((nextScene: SceneId) => {
+    setSelectedCharacter(null);
+    setIsSpeaking(false);
+    setSceneId(nextScene);
+  }, []);
+
+  const handleSelectCharacter = useCallback((characterKey: string) => {
+    setSelectedCharacter(characterKey);
+  }, []);
+
+  const handleCloseDialogue = useCallback(() => {
+    setSelectedCharacter(null);
+    setIsSpeaking(false);
+  }, []);
 
   useEffect(() => {
-    const newImageUrl = `/static/maps/${scene}.webp`;
-    const backgroundImage = document.getElementById("background-image");
-    if (backgroundImage) {
-      backgroundImage.style.opacity = "0"; // Start fading out
-      // Intentional: fade out now, swap the image once the CSS transition ends.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setButtonsOpacity(0); // Start fading out buttons
-      setTimeout(() => {
-        setBackgroundImageUrl(newImageUrl); // Update the URL after fade out
-        backgroundImage.style.opacity = "1"; // Start fading in
-        setButtonsOpacity(1); // Start fading in buttons
-      }, 1000); // Match this delay with the CSS transition time
-    }
-  }, [scene]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && selectedCharacter) {
+        handleCloseDialogue();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedCharacter, handleCloseDialogue]);
 
   return (
-    <main>
-      <div className="flex w-full min-h-screen">
-        <div className="fixed top-0 left-0 w-1/5 min-h-screen z-10">
-          <CustomTimeline scene={scene} setScene={setScene} />
-        </div>
-        <div
-          className="absolute w-full h-full"
-          style={{
-            backgroundImage: `url('${backgroundImageUrl}')`,
-            backgroundSize: "cover",
-            backgroundRepeat: "no-repeat",
-            transition: "opacity 1s ease-in-out",
-            opacity: buttonsOpacity, // Apply dynamic opacity to background and buttons
-          }}
-          id="background-image"
+    <main className="relative h-screen w-screen overflow-hidden bg-[#0c0605]">
+      {/* Full-Bleed 3D Marionette Puppet Theatre */}
+      <PuppetTheatreCanvas
+        sceneId={sceneId}
+        selectedCharacter={selectedCharacter}
+        isSpeaking={isSpeaking}
+        onSelectCharacter={handleSelectCharacter}
+      />
+
+      {/* Top-Left: Clean Gilded Title & Single Guiding Line */}
+      <header className="pointer-events-none fixed left-6 top-5 z-20">
+        <h1 className="font-display text-2xl font-semibold tracking-[0.18em] text-[#efd089] drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:text-[28px]">
+          SKOTOPRIGONYEVSK
+        </h1>
+        <p className="mt-0.5 font-serif-book text-sm italic text-[#e4cfa8]/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+          {activeEncounter
+            ? `${activeAct.numeral} · ${activeEncounter.landmark}`
+            : "Click any puppet on stage to speak"}
+        </p>
+      </header>
+
+      {/* Top-Right: Single Quiet Support Link */}
+      {!activeEncounter && (
+        <a
+          href="https://www.buymeacoffee.com/jasonshang"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="fixed right-6 top-5 z-20 rounded-full border border-[#b98d46]/35 bg-[#190b0a]/75 px-3.5 py-1.5 text-xs font-medium tracking-wide text-[#dec494]/90 backdrop-blur-sm transition hover:border-[#e5be6d]/75 hover:bg-[#2a1210]/90 hover:text-[#fdf1d4]"
         >
-          {/* Render buttons based on time */}
-          {scene === "scene1" && (
-            <>
-              <div
-                style={{
-                  top: "70%",
-                  right: "45%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Alyosha-roleplay"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/alyosha.png"
-                />
-              </div>
+          Support
+        </a>
+      )}
 
-              <div
-                style={{
-                  top: "70%",
-                  right: "50%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
+      {/* Bottom-Center: Single Minimal Act Curtain Bar */}
+      {!activeEncounter && (
+        <nav
+          aria-label="Theatre Acts"
+          className="fixed bottom-5 left-1/2 z-20 flex max-w-[94vw] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full border border-[#c69a4e]/45 bg-[#170909]/88 px-2.5 py-2 shadow-[0_14px_40px_rgba(0,0,0,0.8)] backdrop-blur-md"
+        >
+          {ACTS.map((act) => {
+            const isActive = act.id === sceneId;
+            return (
+              <button
+                key={act.id}
+                type="button"
+                onClick={() => handleSelectAct(act.id)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium tracking-wide transition sm:px-4 sm:text-[13px] ${
+                  isActive
+                    ? "border border-[#ebca7a]/80 bg-gradient-to-b from-[#96222c] to-[#68121a] text-[#fff4de] shadow-[0_0_16px_rgba(235,202,122,0.28)]"
+                    : "border border-transparent text-[#d7be94] hover:border-[#b98d46]/40 hover:bg-[#281110] hover:text-[#f8ebd0]"
+                }`}
               >
-                <CharacterButton
-                  scene={scene}
-                  character={"Ivan-roleplay"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/ivan.png"
-                />
-              </div>
+                {act.shortLabel}
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
-              <div
-                style={{
-                  top: "45%",
-                  right: "65%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Fyodor"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/fyodor.png"
-                />
-              </div>
-
-              <div
-                style={{
-                  top: "30%",
-                  right: "45%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Father Zossima"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/zosima.png"
-                />
-              </div>
-            </>
-          )}
-
-          {scene === "scene2" && (
-            <>
-              <div
-                style={{
-                  top: "50%",
-                  right: "60%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Alyosha"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/alyosha.png"
-                />
-              </div>
-
-              <div
-                style={{
-                  top: "45%",
-                  right: "12%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Dmitry"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/dmitri.png"
-                />
-              </div>
-
-              <div
-                style={{
-                  top: "50%",
-                  right: "19%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Grushenka"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/grushenka.png"
-                />
-              </div>
-            </>
-          )}
-
-          {scene == "scene3" && (
-            <>
-              <div
-                style={{
-                  top: "50%",
-                  right: "57%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Ivan"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/ivan.png"
-                />
-              </div>
-
-              <div
-                className="z-40"
-                style={{
-                  top: "65%",
-                  right: "30%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Ivan's Devil"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/devil.png"
-                />
-              </div>
-
-              <div
-                style={{
-                  top: "40%",
-                  right: "70%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Smerdyakov"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/smerdyakov.png"
-                />
-              </div>
-            </>
-          )}
-
-          {scene == "scene4" && (
-            <>
-              <div
-                style={{
-                  top: "70%",
-                  right: "37%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Katerina"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/katerina.png"
-                />
-              </div>
-
-              <div
-                style={{
-                  top: "55%",
-                  right: "43%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Dmitry"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/dmitri.png"
-                />
-              </div>
-
-              <div
-                style={{
-                  top: "55%",
-                  right: "53%",
-                  position: "absolute",
-                  transition: "opacity 1s ease-in-out",
-                  opacity: buttonsOpacity,
-                }}
-              >
-                <CharacterButton
-                  scene={scene}
-                  character={"Fetyukovich"}
-                  setCharacter={setCharacter}
-                  url="/static/avatars/fetyukovich.png"
-                />
-              </div>
-            </>
-          )}
-          <button
-            onClick={() =>
-              window.open("https://www.buymeacoffee.com/jasonshang", "_blank")
-            }
-            className="transition duration-500 ease-in-out transform hover:scale-110"
-            style={{
-              position: "fixed",
-              bottom: "5%",
-              right: "5%",
-              zIndex: 10,
-              opacity: buttonsOpacity,
-              transition: "opacity 1s ease-in-out, transform 0.5s ease-in-out",
-              backgroundColor: "#FFDD00",
-              color: "#000",
-              padding: "10px 20px",
-              borderRadius: "16px",
-              border: "none",
-              cursor: "pointer",
-              fontFamily: "Poppins, sans-serif",
-            }}
-          >
-            Enjoy the conversations? Consider supporting us in funding the project 🤗
-          </button>
-        </div>
-      </div>
+      {/* Right-Side Focused Theatre Box Dialogue Panel */}
+      {activeEncounter && (
+        <TheatreChatPanel
+          key={`${activeEncounter.sceneId}:${activeEncounter.characterKey}`}
+          encounter={activeEncounter}
+          timeLabel={activeAct.timeLabel}
+          onClose={handleCloseDialogue}
+          onSpeakingChange={setIsSpeaking}
+        />
+      )}
     </main>
   );
 }
