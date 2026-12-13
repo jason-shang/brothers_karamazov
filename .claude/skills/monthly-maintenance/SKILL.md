@@ -14,7 +14,7 @@ The owner wants the site kept healthy and otherwise unchanged. Fix what's broken
 - **Never change data or settings.** No database writes, migrations or re-ingestion, and no Vercel/Supabase env var or project setting changes. A code revert can't undo those. If one is needed, put it in the report as an action for the owner.
 - **Never swap the embedding model.** Changing `EMBEDDING_MODEL` or `EMBEDDING_DIMENSIONS` means re-embedding all of `documents_v2`. Report it with the deadline instead.
 - **All code changes go through PRs** on fresh `maintenance/<yyyy-mm>-<topic>` branches. One PR per topic, so a revert undoes one thing.
-- **Merge policy:** merge a PR (squash) only when the `Build` check passed, the Vercel preview deployed, **and** the `Smoke test` check on the PR's latest commit passed. Wait for checks to finish; a check that is pending or skipped isn't a pass. Merge one PR at a time and verify production (below) before merging the next.
+- **Merge policy:** merge a PR (squash) only when the `build` check passed, the `Vercel` status is green, **and** the `Smoke test` check on the PR's latest commit passed. Wait for checks to finish; a check that is pending or skipped isn't a pass. Merge one PR at a time and verify production (below) before merging the next.
 - **Verify every merge in production.** After merging, wait for the production `Smoke test` run on the merge commit (triggered by Vercel's production deployment). If it fails, immediately open a PR that reverts the merge commit, merge it once its checks pass, confirm production is green again, and report what happened. Don't retry the change in the same run.
 - Don't touch PRs or branches the owner opened (for example `jason-shang`'s feature branches). Dependabot PRs are fair game.
 - Keep every change small and explained. Each PR body says what changed, why (with a source link), and how it was verified.
@@ -85,3 +85,8 @@ End with one short report for the owner:
 5. **Upcoming deadlines:** model EOLs, Node EOL, anything within 6 months.
 
 Keep it under 200 words.
+
+## Repository setup this relies on
+
+- A ruleset on `main` requires a PR plus the `build` and `Vercel` checks, and blocks force pushes. `Smoke test` isn't a required check yet, so this skill's merge policy must enforce it. If a run finds the `Smoke test` passing reliably on PRs and it's still not required, say so in the report.
+- Repository secrets `CRON_SECRET` and `VERCEL_AUTOMATION_BYPASS_SECRET` let the smoke test reach protected previews and `/api/health`. If the smoke test reports "Deployment is protected", the bypass secret is missing or wrong: report it, and merge nothing that run.
