@@ -11,6 +11,8 @@ The owner wants the site kept healthy and otherwise unchanged. Fix what's broken
 
 ## Ground rules
 
+- **AI Gateway stays on the free tier.** The owner doesn't want to pay for it, so never recommend adding credit. Work within its limits: 5 requests a minute per model, shared by every deployment and visitor, and some models are unavailable (a 403 "Free tier users do not have access to this model"). A replacement model must work on the free tier.
+
 - **Never change data or settings.** No database writes, migrations or re-ingestion, and no Vercel/Supabase env var or project setting changes. A code revert can't undo those. If one is needed, put it in the report as an action for the owner.
 - **Never swap the embedding model.** Changing `EMBEDDING_MODEL` or `EMBEDDING_DIMENSIONS` means re-embedding all of `documents_v2`. Report it with the deadline instead.
 - **All code changes go through PRs** on fresh `maintenance/<yyyy-mm>-<topic>` branches. One PR per topic, so a revert undoes one thing.
@@ -31,7 +33,7 @@ For each of `CHAT_MODEL`, `EMBEDDING_MODEL` and `RERANK_MODEL` in `lib/gateway.t
 - Check the model's page on Vercel AI Gateway (`https://vercel.com/ai-gateway/models/<id>`): still listed, which providers serve it, price.
 - Check the upstream lifecycle. Llama models on Gateway are served by Amazon Bedrock: see https://docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle-legacy.html (and `model-lifecycle.html` for newer models). Voyage models: Voyage AI's docs.
 - Known deadlines as of Dec 2026: none for the chat model. `meta/llama-3.3-70b` (Legacy on Bedrock, EOL 30 Mar 2027) was replaced by `mistral/mistral-small` (Mistral Small 4, served by Mistral only). Every Llama on Bedrock, including Llama 4 Scout and Maverick, shares that EOL. Many newer models reason by default and can spend the route's whole `max_tokens: 400` on hidden reasoning, returning an empty reply (seen with `mistral/mistral-large-3` and `moonshotai/kimi-k2`): check a candidate returns text within 400 tokens before choosing it.
-- If a chat or rerank model has an EOL within 6 months, open a PR to replace it with the closest current equivalent on AI Gateway (similar size and price, good at role-play, available from more than one provider if possible). In the PR body include one sample reply per scene from the preview so the owner can read the new voice: run the `Smoke test` workflow by hand with the preview URL and `all_scenes` ticked (a normal run tests one scene, rotating daily). Update the README's model mention and the known-deadline line above in the same PR.
+- If a chat or rerank model has an EOL within 6 months, open a PR to replace it with the closest current equivalent on AI Gateway (similar size and price, available on the AI Gateway free tier, good at role-play, available from more than one provider if possible). In the PR body include one sample reply per scene from the preview so the owner can read the new voice: run the `Smoke test` workflow by hand with the preview URL and `all_scenes` ticked (a normal run tests one scene, rotating daily). Update the README's model mention and the known-deadline line above in the same PR.
 - Embedding model: report only (see ground rules).
 
 ## 2. Is the site working?
