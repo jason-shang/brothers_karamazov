@@ -1,0 +1,99 @@
+name: Smoke test
+
+# Runs scripts/smoke-test.mjs against a live copy of the site:
+# - every Vercel deployment (each PR's preview, and production after a merge)
+# - production once a day, so a retired model or a paused database is caught
+#   within a day instead of at the next monthly maintenance run
+# Production failures open (or update) a GitHub issue labelled
+# "production-health"; the next passing production run closes it.
+
+on:
+  deployment_status:
+  schedule:
+    - cron: "17 15 * * *" # daily, 7:17 AM Pacific
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "URL to test (defaults to production)"
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  PRODUCTION_URL: https://brothers-karamazov.vercel.app
+
+jobs:
+  smoke-test:
+    name: Smoke test
+    # Only Vercel's deployments, and only once they've finished. A failed
+    # Vercel build still runs, so it shows up as a failed smoke test.
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment.creator.login == 'vercel[bot]' &&
+       contains(fromJSON('["success","failure","error"]'), github.event.deployment_status.state))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Pick target
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          DEPLOY_STATE: ${{ github.event.deployment_status.state }}
+          DEPLOY_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+          DEPLOY_ENV: ${{ github.event.deployment.environment }}
+          INPUT_URL: ${{ github.event.inputs.url }}
+        run: |
+          if [ "$EVENT" = "deployment_status" ]; then
+            if [ "$DEPLOY_STATE" != "success" ]; then
+              echo "::error::Vercel deployment ended in state '$DEPLOY_STATE'"
+              exit 1
+            fi
+            url="$DEPLOY_URL"
+            case "$DEPLOY_ENV" in Production*) prod=true ;; *) prod=false ;; esac
+          elif [ -n "$INPUT_URL" ]; then
+            url="$INPUT_URL"; prod=false
+          else
+            url="$PRODUCTION_URL"; prod=true
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "production=$prod" >> "$GITHUB_OUTPUT"
+          echo "Testing $url (production: $prod)"
+
+      - name: Run smoke test
+        env:
+          BASE_URL: ${{ steps.target.outputs.url }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/smoke-test.mjs
+
+      - name: Report production failure
+        if: failure() && (steps.target.outputs.production == 'true' || github.event_name == 'schedule')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create production-health --color B60205 --description "Production smoke test failing" 2>/dev/null || true
+          existing=$(gh issue list --label production-health --state open --json number --jq '.[0].number')
+          body="The production smoke test failed at $(date -u '+%Y-%m-%d %H:%M UTC') on commit ${GITHUB_SHA::7}. Details: $RUN_URL"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "Production smoke test failing" --label production-health --body "$body"
+          fi
+
+      - name: Close resolved production issue
+        if: success() && steps.target.outputs.production == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          for n in $(gh issue list --label production-health --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --comment "Production smoke test is passing again: $RUN_URL"
+          done
