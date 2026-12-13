@@ -11,7 +11,7 @@ The owner wants the site kept healthy and otherwise unchanged. Fix what's broken
 
 ## Ground rules
 
-- **AI Gateway stays on the free tier.** The owner doesn't want to pay for it, so never recommend adding credit. Work within its limits: 5 requests a minute per model, shared by every deployment and visitor, and some models are unavailable (a 403 "Free tier users do not have access to this model"). A replacement model must work on the free tier.
+- **AI Gateway stays on the free tier.** The owner doesn't want to pay for it, so never recommend adding credit. Work within its limits: 5 requests a minute per model, shared by every deployment and visitor, and some models are unavailable (a 403 "Free tier users do not have access to this model"). A replacement model must work on the free tier. These limits are Vercel's and can change: each run, check the AI Gateway docs and changelog for free-tier changes and report any, so the owner can revisit this rule.
 
 - **Never change data or settings.** No database writes, migrations or re-ingestion, and no Vercel/Supabase env var or project setting changes. A code revert can't undo those. If one is needed, put it in the report as an action for the owner.
 - **Never swap the embedding model.** Changing `EMBEDDING_MODEL` or `EMBEDDING_DIMENSIONS` means re-embedding all of `documents_v2`. Report it with the deadline instead.
