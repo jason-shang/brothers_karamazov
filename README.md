@@ -24,7 +24,7 @@ This project is powered by a Retrieval-Augmented Generation (RAG) pipeline desig
 
 1.  **Similarity Search**: When a user interacts with a character, the application queries the vector store, retrieving the top 20 most similar chunks from both the summary and the original text based on the conversation's context.
 2.  **Reranking for Precision**: Voyage AI's `rerank-3-lite` model (also through AI Gateway) is then used to sift through the initial results and distill them down to the 4 most relevant summaries and 3 most relevant passages from the original text.
-3.  **Building Context**: This refined context, along with custom system prompts, is then fed to Llama 3.3 70B Instruct, also through Vercel AI Gateway.
+3.  **Building Context**: This refined context, along with custom system prompts, is then fed to Mistral Small, also through Vercel AI Gateway.
 
 All model calls go through [Vercel AI Gateway](https://vercel.com/ai-gateway). On Vercel the gateway is authenticated with the deployment's OIDC token, so there are no model provider API keys to manage. The model IDs live in `lib/gateway.ts`.
 
