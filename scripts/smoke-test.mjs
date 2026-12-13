@@ -49,6 +49,23 @@ async function get(path, headers = {}) {
   return fetch(`${BASE_URL}${path}`, { headers: { ...bypassHeaders, ...headers }, redirect: "follow" });
 }
 
+// Vercel Authentication answers every path with a login page or a 401, which
+// would show up as a confusing list of failures. Stop early with the fix instead.
+{
+  const res = await fetch(`${BASE_URL}/api/passages?scene=scene1`, { headers: bypassHeaders, redirect: "follow" });
+  const body = await res.text();
+  if (res.status === 401 || /Protected deployment|vercel_auth|Authentication Required/i.test(body)) {
+    const msg = process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+      ? "Deployment is protected and VERCEL_AUTOMATION_BYPASS_SECRET was rejected. Check it matches Vercel's Protection Bypass for Automation secret."
+      : "Deployment is protected by Vercel Authentication. Add Vercel's Protection Bypass for Automation secret as the VERCEL_AUTOMATION_BYPASS_SECRET repository secret.";
+    console.error(msg);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Smoke test: ${BASE_URL}\n\n❌ ${msg}\n`);
+    }
+    process.exit(1);
+  }
+}
+
 await check("Home page", async () => {
   const res = await get("/");
   if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
