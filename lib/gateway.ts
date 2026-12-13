@@ -8,7 +8,7 @@ import { getVercelOidcToken } from "@vercel/oidc";
 
 export const GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
 
-export const CHAT_MODEL = "meta/llama-3.3-70b";
+export const CHAT_MODEL = "mistral/mistral-small";
 export const EMBEDDING_MODEL = "voyage/voyage-4";
 export const EMBEDDING_DIMENSIONS = 1024; // must match documents_v2.embedding
 export const RERANK_MODEL = "voyage/rerank-3-lite";
