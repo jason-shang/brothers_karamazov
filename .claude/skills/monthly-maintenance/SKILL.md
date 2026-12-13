@@ -89,5 +89,5 @@ Keep it under 200 words.
 
 ## Repository setup this relies on
 
-- A ruleset on `main` requires a PR plus the `build` and `Vercel` checks, and blocks force pushes. `Smoke test` isn't a required check yet, so this skill's merge policy must enforce it. If a run finds the `Smoke test` passing reliably on PRs and it's still not required, say so in the report.
+- A ruleset on `main` requires a PR plus the `build`, `Vercel` and `Smoke test` checks, and blocks force pushes. A preview smoke test that failed on a rate limit blocks the merge until it is re-run; re-run it once, after any other smoke test has finished. The production check after a merge is still this skill's job.
 - Repository secrets `CRON_SECRET` and `VERCEL_AUTOMATION_BYPASS_SECRET` let the smoke test reach protected previews and `/api/health`. If the smoke test reports "Deployment is protected", the bypass secret is missing or wrong: report it, and merge nothing that run.
