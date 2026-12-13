@@ -54,7 +54,10 @@ async function get(path, headers = {}) {
 {
   const res = await fetch(`${BASE_URL}/api/passages?scene=scene1`, { headers: bypassHeaders, redirect: "follow" });
   const body = await res.text();
-  if (res.status === 401 || /Protected deployment|vercel_auth|Authentication Required/i.test(body)) {
+  const redirectedAway = new URL(res.url).host !== new URL(BASE_URL).host;
+  const isJson = (res.headers.get("content-type") ?? "").includes("application/json");
+  const looksLikeLogin = /Protected deployment|vercel_auth|sso-api|Vercel Authentication|Authentication Required|Log in to Vercel/i.test(body);
+  if (res.status === 401 || redirectedAway || (!isJson && looksLikeLogin)) {
     const msg = process.env.VERCEL_AUTOMATION_BYPASS_SECRET
       ? "Deployment is protected and VERCEL_AUTOMATION_BYPASS_SECRET was rejected. Check it matches Vercel's Protection Bypass for Automation secret."
       : "Deployment is protected by Vercel Authentication. Add Vercel's Protection Bypass for Automation secret as the VERCEL_AUTOMATION_BYPASS_SECRET repository secret.";
