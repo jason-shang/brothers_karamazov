@@ -51,3 +51,10 @@ For local development, get started by installing the dependencies and linking yo
     ```
 
 Navigate to [http://localhost:3000](http://localhost:3000) to see the application in action.
+### Maintenance 🔧
+
+A monthly Claude Code run keeps the site healthy by following [`.claude/skills/monthly-maintenance/SKILL.md`](.claude/skills/monthly-maintenance/SKILL.md). It merges PRs that pass the build and the preview smoke test, and reverts anything that breaks production.
+
+- `scripts/smoke-test.mjs` tests a deployed copy of the site end to end (`BASE_URL=... node scripts/smoke-test.mjs`).
+- `.github/workflows/smoke-test.yml` runs it on every Vercel deployment and daily against production, and opens a `production-health` issue when production fails.
+- `/api/health` checks Supabase, embeddings, rerank and the chat model one by one. It needs `Authorization: Bearer $CRON_SECRET`.
