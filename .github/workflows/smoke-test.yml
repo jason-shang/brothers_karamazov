@@ -16,6 +16,10 @@ on:
       url:
         description: "URL to test (defaults to production)"
         required: false
+      all_scenes:
+        description: "Chat with all four scenes, one a minute (default: one scene, rotating daily)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,7 +38,7 @@ jobs:
       (github.event.deployment.creator.login == 'vercel[bot]' &&
        contains(fromJSON('["success","failure","error"]'), github.event.deployment_status.state))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -71,6 +75,7 @@ jobs:
           BASE_URL: ${{ steps.target.outputs.url }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          SMOKE_ALL_SCENES: ${{ github.event.inputs.all_scenes == 'true' && '1' || '' }}
         run: node scripts/smoke-test.mjs
 
       - name: Report production failure

@@ -6,6 +6,13 @@
 // Optional env:
 //   CRON_SECRET                       enables the /api/health dependency check
 //   VERCEL_AUTOMATION_BYPASS_SECRET   lets the test through Vercel Deployment Protection on previews
+//   SMOKE_ALL_SCENES=1                chat with every scene (slow: one per minute) instead of one
+//
+// AI Gateway's free tier allows 5 requests a minute per model, shared by every
+// deployment. One chat costs 1 embedding, 2 reranks and 1 completion, and the
+// health check costs 1 of each. So a normal run tests one scene, rotating daily
+// (2 embeddings, 3 reranks, 2 completions), and SMOKE_ALL_SCENES waits a minute
+// between chats so that no minute goes over the limit.
 //
 // Exits non-zero if any check fails, and writes a table to $GITHUB_STEP_SUMMARY when run in Actions.
 
@@ -21,8 +28,8 @@ const bypassHeaders = process.env.VERCEL_AUTOMATION_BYPASS_SECRET
   ? { "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
   : {};
 
-// One character per scene, so every scene's prompts are exercised.
-const CHAT_CASES = [
+// One character per scene.
+const ALL_CHAT_CASES = [
   { scene: "scene1", character: "Father Zossima", question: "Father, how should I live so that I do not lie to myself?" },
   { scene: "scene2", character: "Grushenka", question: "Why did you laugh at Katerina Ivanovna?" },
   { scene: "scene3", character: "Smerdyakov", question: "Did you kill Fyodor Pavlovich?" },
@@ -32,16 +39,34 @@ const CHAT_CASES = [
 // Phrases that mean the model broke character or refused.
 const OUT_OF_CHARACTER = [/as an ai/i, /language model/i, /i can(?:no|')t (?:help|assist|role-?play)/i, /i'm sorry, but/i];
 
+const ALL_SCENES = process.env.SMOKE_ALL_SCENES === "1";
+// Rotate through the scenes by UTC day, so each one is checked every 4 days.
+const dayNumber = Math.floor(Date.now() / 86_400_000);
+const CHAT_CASES = ALL_SCENES ? ALL_CHAT_CASES : [ALL_CHAT_CASES[dayNumber % ALL_CHAT_CASES.length]];
+
 const MAX_CHAT_MS = 45_000;
+const RATE_LIMIT_WINDOW_MS = 61_000;
+// A gateway 429 shows up as the 429 itself (/api/health), as a 500 (/api/chat
+// fails fast), or as a timeout (an SDK that waits out a long Retry-After).
+const RATE_LIMIT_SYMPTOM = /429|rate limit|HTTP 5\d\d|aborted/i;
 const results = [];
 
-async function check(name, fn) {
+async function check(name, fn, { retryAfterRateLimitWindow = false } = {}) {
   const start = Date.now();
   try {
     const detail = await fn();
     results.push({ name, ok: true, ms: Date.now() - start, detail: detail ?? "" });
   } catch (err) {
-    results.push({ name, ok: false, ms: Date.now() - start, detail: err instanceof Error ? err.message : String(err) });
+    const detail = err instanceof Error ? err.message : String(err);
+    if (retryAfterRateLimitWindow && RATE_LIMIT_SYMPTOM.test(detail)) {
+      // Another deployment's smoke test (or a visitor) may have used this
+      // minute's gateway quota. Wait for the window to reset and try once more;
+      // a real breakage fails both times.
+      console.log(`RETRY ${name} in ${RATE_LIMIT_WINDOW_MS / 1000}s after: ${detail.slice(0, 160)}`);
+      await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_WINDOW_MS));
+      return check(name, fn);
+    }
+    results.push({ name, ok: false, ms: Date.now() - start, detail });
   }
 }
 
@@ -100,12 +125,13 @@ if (process.env.CRON_SECRET) {
       throw new Error(failed.map(([k, c]) => `${k}: ${c.error}`).join("; ") || `HTTP ${res.status}`);
     }
     return Object.entries(data.models ?? {}).map(([k, v]) => `${k}=${v}`).join(", ");
-  });
+  }, { retryAfterRateLimitWindow: true });
 } else {
   results.push({ name: "Dependencies (/api/health)", ok: true, ms: 0, detail: "skipped: CRON_SECRET not set" });
 }
 
-for (const { scene, character, question } of CHAT_CASES) {
+for (const [i, { scene, character, question }] of CHAT_CASES.entries()) {
+  if (i > 0) await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_WINDOW_MS));
   await check(`Chat: ${character} (${scene})`, async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), MAX_CHAT_MS);
@@ -125,7 +151,7 @@ for (const { scene, character, question } of CHAT_CASES) {
     } finally {
       clearTimeout(timer);
     }
-  });
+  }, { retryAfterRateLimitWindow: true });
 }
 
 const failed = results.filter((r) => !r.ok);
