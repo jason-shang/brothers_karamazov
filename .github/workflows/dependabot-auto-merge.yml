@@ -1,0 +1,75 @@
+name: Dependabot auto-merge
+
+# Turns on GitHub auto-merge for low-risk Dependabot PRs. Auto-merge only
+# merges once every required check on main passes (build, Vercel, Smoke test),
+# so a bump that breaks the build or the preview is never merged.
+#
+# Auto-merged:  patch and minor bumps (npm and GitHub Actions)
+# Left for a human (or the monthly maintenance run):
+#   - major bumps
+#   - minor bumps of 0.x packages (semver allows breaking changes there)
+#   - any PR where Dependabot reports a change of package maintainers,
+#     a common sign of a hijacked package
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'jason-shang/brothers_karamazov'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Decide
+        id: decide
+        env:
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          MAINTAINER_CHANGES: ${{ steps.meta.outputs.maintainer-changes }}
+          DEPS_JSON: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          reason=""
+          case "$UPDATE_TYPE" in
+            version-update:semver-patch|version-update:semver-minor) ;;
+            *) reason="update type is '$UPDATE_TYPE'" ;;
+          esac
+          if [ -z "$reason" ] && [ "$MAINTAINER_CHANGES" = "true" ]; then
+            reason="the package's maintainers changed"
+          fi
+          if [ -z "$reason" ]; then
+            zero_minor=$(echo "$DEPS_JSON" | jq -r '[.[] | select(.updateType == "version-update:semver-minor" and ((.prevVersion // "") | startswith("0."))) | .dependencyName] | join(", ")')
+            if [ -n "$zero_minor" ]; then
+              reason="minor bump of a 0.x package ($zero_minor)"
+            fi
+          fi
+          if [ -n "$reason" ]; then
+            echo "Not auto-merging: $reason" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "merge=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Auto-merging once required checks pass ($UPDATE_TYPE)" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "merge=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Approve
+        if: steps.decide.outputs.merge == 'true'
+        # Needs "Allow GitHub Actions to create and approve pull requests".
+        # main requires 0 approvals, so a refused approval is not fatal.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr review --approve "$PR_URL" --body "Low-risk Dependabot update; auto-merging once required checks pass."
+
+      - name: Enable auto-merge
+        if: steps.decide.outputs.merge == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
