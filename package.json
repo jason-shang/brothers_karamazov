@@ -28,7 +28,7 @@
     "ai": "^3.0.16",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.0",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.91.0",
     "next": "^16.5.1",
     "openai": "^4.31.0",
     "react": "^19.3.1",
