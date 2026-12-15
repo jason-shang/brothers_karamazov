@@ -44,6 +44,7 @@ For each of `CHAT_MODEL`, `EMBEDDING_MODEL` and `RERANK_MODEL` in `lib/gateway.t
 
 ## 3. Dependencies and security
 
+- The `Dependabot auto-merge` workflow already merges green patch and minor bumps (except minor bumps of 0.x packages and PRs that report maintainer changes). What's left open is majors and those exceptions, plus anything whose checks failed.
 - Triage open Dependabot PRs. For each: if it passes, apply the merge policy. If it fails, either fix it on the Dependabot branch's replacement (a new `maintenance/` PR with the bump plus the code changes) or close it with a comment explaining why it's deferred.
 - Run `npm audit`. Fix what `npm audit fix` can fix without breaking changes, in a PR. For the rest, upgrade or remove the package that pulls in the vulnerable code, one topic per PR.
 - Remove dependencies the code no longer imports (check with `grep` across `app/`, `components/`, `lib/`).
