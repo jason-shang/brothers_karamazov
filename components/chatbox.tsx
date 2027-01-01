@@ -1,5 +1,5 @@
-import { useChat, Message } from "ai/react";
 import { cn } from "@/lib/utils";
+import { useTextChat, type ChatMessage as Message } from "@/lib/useTextChat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { XCircle, Trash } from "lucide-react";
@@ -28,14 +28,12 @@ export default function ChatBox({
     setMessages,
     isLoading,
     error,
-  } = useChat({
-    // /api/chat streams plain text, not the AI SDK data protocol
-    streamProtocol: "text",
+  } = useTextChat({
     body: {
       scene: scene,
       character: character,
     },
-  }); // default routes to /api/chat
+  });
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);

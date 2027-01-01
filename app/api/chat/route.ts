@@ -1,4 +1,3 @@
-import { StreamingTextResponse } from "ai";
 import type OpenAI from "openai";
 import { CHAT_MODEL, getGatewayClient } from "@/lib/gateway";
 import { structureSystemPrompt } from "./prompts";
@@ -54,7 +53,9 @@ export async function POST(req: Request) {
       stream: true,
     });
 
-    return new StreamingTextResponse(toTextStream(response));
+    return new Response(toTextStream(response), {
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
   } catch (error) {
     console.error(error);
     return Response.json({ error: "Internal server error" }, { status: 500 });
