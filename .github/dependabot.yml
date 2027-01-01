@@ -19,6 +19,11 @@ updates:
     groups:
       # One PR a week for all minor and patch bumps (auto-merged when green).
       minor-and-patch:
+        # Gets its own PR: a minor bump of three can change how the book is lit,
+        # and would hold up the safe updates in the group.
+        exclude-patterns:
+          - "three"
+          - "@types/three"
         update-types:
           - "minor"
           - "patch"
