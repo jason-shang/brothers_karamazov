@@ -48,7 +48,8 @@ For each of `CHAT_MODEL`, `EMBEDDING_MODEL` and `RERANK_MODEL` in `lib/gateway.t
 - Triage open Dependabot PRs. For each: if it passes, apply the merge policy. If it fails, either fix it on the Dependabot branch's replacement (a new `maintenance/` PR with the bump plus the code changes) or close it with a comment explaining why it's deferred.
 - Run `npm audit`. Fix what `npm audit fix` can fix without breaking changes, in a PR. For the rest, upgrade or remove the package that pulls in the vulnerable code, one topic per PR.
 - Remove dependencies the code no longer imports (check with `grep` across `app/`, `components/`, `lib/`).
-- Known backlog as of Jan 2027: `three` is held at 0.187, because 0.188 adds `HemisphereLight` reflections to `MeshStandardMaterial` and makes the book visibly lighter; taking it means re-tuning the lights in `components/KirigamiBookCanvas.tsx`, which is the owner's call (the smoke test can't see this, so compare screenshots for any `three` bump). `typescript` is pinned to 5.4.3, and 7 isn't supported by `typescript-eslint` yet. MUI, Emotion and `react-hook-form` are only used by components no page imports (`customTimeline.tsx`, `ui/form.tsx`).
+- Known backlog as of Jan 2027: `typescript` is pinned to 5.4.3, and 7 isn't supported by `typescript-eslint` yet. MUI, Emotion and `react-hook-form` are only used by components no page imports (`customTimeline.tsx`, `ui/form.tsx`).
+- The smoke test can't see how the book is lit, so compare screenshots of the cover and all four acts for any `three` bump. Don't bring back a `HemisphereLight` or `AmbientLight`: since 0.188 they add a sheen that lightens the dark leather and wood.
 
 ## 4. Runtime and framework versions
 
