@@ -304,8 +304,11 @@ export default function KirigamiBookCanvas({
     camera.lookAt(currentLookAt);
 
     // ── Warm Museum Candlelight Rig ───────────────────────────────────────
-    const hemiLight = new THREE.HemisphereLight(0xffe6bd, 0x26150c, 0.72);
-    threeScene.add(hemiLight);
+    // A shadowless fill stands in for a HemisphereLight, which since three r188 also adds a
+    // specular sheen that washes out the dark leather and wood.
+    const fillLight = new THREE.DirectionalLight(0xffe6bd, 0.71);
+    fillLight.position.set(0, 1, 0.5);
+    threeScene.add(fillLight);
 
     const keyLight = new THREE.DirectionalLight(0xffd79e, 1.32);
     keyLight.position.set(-2.2, 7.2, 4.6);
@@ -1275,7 +1278,6 @@ export default function KirigamiBookCanvas({
 
           const actMeta = getActById(turn.currentScene);
           backGlowLight.color.setHex(actMeta.candleColor);
-          hemiLight.groundColor.setHex(actMeta.ambientTint);
           moteMat.color.setHex(
             turn.currentScene === "scene3" ? 0xdbe7ff : 0xffd78a
           );

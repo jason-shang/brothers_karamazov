@@ -18,7 +18,6 @@ export interface ActDefinition {
   rightPageNum: string;
   defaultQuote: string;
   defaultAttribution: string;
-  ambientTint: number;
   candleColor: number;
   accentColor: number;
 }
@@ -90,7 +89,6 @@ export const ACTS: ActDefinition[] = [
     defaultQuote:
       "Above all, don’t lie to yourself. The man who lies to himself and listens to his own lie comes to such a pass that he cannot distinguish the truth within him, or around him, and so loses all respect for himself and for others.",
     defaultAttribution: "— Book II, Chapter II · The Old Buffoon",
-    ambientTint: 0x3b281c,
     candleColor: 0xffb65c,
     accentColor: 0xe6b865,
   },
@@ -115,7 +113,6 @@ export const ACTS: ActDefinition[] = [
     defaultQuote:
       "The silence of earth seemed to melt into the silence of the heavens. The mystery of earth was one with the mystery of the stars....",
     defaultAttribution: "— Book VII, Chapter IV · Cana Of Galilee",
-    ambientTint: 0x252436,
     candleColor: 0xffb357,
     accentColor: 0xd9b978,
   },
@@ -141,7 +138,6 @@ export const ACTS: ActDefinition[] = [
       "For if there’s no everlasting God, there’s no such thing as virtue, and there’s no need of it.",
     defaultAttribution:
       "— Book XI, Chapter VIII · The Third And Last Interview With Smerdyakov",
-    ambientTint: 0x212938,
     candleColor: 0xffa654,
     accentColor: 0xc9a36a,
   },
@@ -166,7 +162,6 @@ export const ACTS: ActDefinition[] = [
     defaultQuote:
       "Better acquit ten guilty men than punish one innocent man!",
     defaultAttribution: "— Book XII, Chapter XIII · A Corrupter Of Thought",
-    ambientTint: 0x33261d,
     candleColor: 0xffbc6b,
     accentColor: 0xe3ba6d,
   },
