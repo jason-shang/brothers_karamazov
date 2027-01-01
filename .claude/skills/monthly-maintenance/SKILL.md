@@ -52,7 +52,7 @@ For each of `CHAT_MODEL`, `EMBEDDING_MODEL` and `RERANK_MODEL` in `lib/gateway.t
 
 ## 4. Runtime and framework versions
 
-- Node: `package.json` `engines` and `.github/workflows/build.yml` must name the same major. Node 24 is Maintenance LTS until 30 Apr 2028; Node 26 is Active LTS since 28 Oct 2026. Move to the newest LTS that Vercel lists as supported, keeping `@types/node` in step.
+- Node: `package.json` `engines`, `.github/workflows/build.yml` and `.github/workflows/smoke-test.yml` must name the same major, with `@types/node` in step. All are on Node 26, Active LTS since 28 Oct 2026. Move to the next LTS once Vercel lists it as supported.
 - Next.js and React: check https://nextjs.org/support-policy. Stay on a supported major; follow the official upgrade guide and codemods for majors.
 - Plan bigger majors (MUI, Tailwind, zod, openai) as their own PRs, at most one major upgrade per run.
 
