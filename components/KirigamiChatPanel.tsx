@@ -2,11 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useChat } from "ai/react";
 import { ArrowLeft, BookOpen, ChevronDown } from "lucide-react";
 import characterPrompts from "@/public/characterPrompts.json";
 import type { CharacterPromptData } from "@/app/api/chat/prompts";
 import type { CharacterEncounter } from "@/lib/storyData";
+import { useTextChat } from "@/lib/useTextChat";
 import type { PassageHit } from "@/app/api/passages/route";
 import type { RibbonQuoteData } from "@/components/KirigamiBookCanvas";
 
@@ -103,10 +103,8 @@ export default function KirigamiChatPanel({
     append,
     setMessages,
     isLoading,
-  } = useChat({
+  } = useTextChat({
     id: encounter.id,
-    api: "/api/chat",
-    streamProtocol: "text",
     body: {
       scene: encounter.scene,
       character: encounter.character,
